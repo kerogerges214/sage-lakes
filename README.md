@@ -1,21 +1,32 @@
 # Sage Lakes Residence sales tool
 
-Private working build. Do not publish or share the folder without confirming the audience for the complete availability snapshot and every included drawing. Individual offers are separate files.
+A single-page sales tool for Sage Lakes Residence, New Capital R8, by Squares Developments. It reads the availability sheet, shows the 12, 10 and 5-year payment plans, and exports an 11-page client offer as a PDF.
 
-## Open
+Live at https://kerogerges214.github.io/sage-lakes/
 
-Use `index.html` to open the saved snapshot, or serve the folder from an approved static web host for phone access. There is no build step. Keep `data.js`, `plans.js`, and `assets/` alongside `index.html`. The status line says if availability is live or from the saved snapshot. Fonts and the live sheet need a connection; the saved data and drawings are local.
+## Use it
 
-Pick an area or unit type, search by code, select a unit and payment plan, then choose Export PDF. In the print dialog, save as PDF. The offer contains a Squares cover, orientation slides 9 to 16, the unit page, and the payment request. Slides keep their original aspect ratio. Select Arabic for right-to-left offer text; the original drawings and slides stay unchanged.
+Open the link on a phone or a desktop. Pick an area or a unit type, or search a unit code, then open a unit. "Export PDF" opens the offer and the print dialog: choose Save as PDF, A4 landscape.
 
-## Pricing and drawings
+## What the offer contains
 
-Prices come from Live Availability, tab Sage December. Plans are 12 years with 15% down, 10 years with 10% down, and 5 years with 10% down per the sheet headers. The remaining amount is divided by the number of quarters and rounded to the nearest Egyptian pound for display.
+1. Squares Developments cover.
+2. Orientation slides.
+3. Unit page: the master plan with the unit's building pinned, plus the unit's plan.
+4. Payment request, last.
 
-The current snapshot has 225 available units. `plans.js` covers 215 of them: 193 per-unit drawings that passed the identifier checks (apartment floor, unit and gross area; townhouse block and unit on the multi-floor plan artwork) and 22 units that use their building's floor plan of record, labelled as such on the page. A live change in the sheet area causes a saved per-unit drawing to be withheld. The remaining 10 units, all in L19-C, show the master plan with the unit's location pin and figures and no floor plan panel at all, because no L19-C drawing exists in the source folder. A pin describes the mapped building location, not an exact unit survey. Where no building pin was checked, the page shows the project overview without a pin.
+## Prices and plans
 
-Floor plan of record: for buildings with no per-unit drawings (L11-C, L13-D, L14-D, L15-D, L17-D, L20-C) the page shows the building's floor sheet, which marks every unit on that floor. These sheets do not carry a per-unit gross area, so the page says the unit is drawn on the floor plan instead of quoting an area from the drawing.
+Read live from the Sage December tab of the availability sheet on every load. If the sheet cannot be read, the page falls back to the saved snapshot in `data.js` and says so. Plans are 12 years at 15% down, 10 years and 5 years at 10% down, per the sheet headers. The balance is divided over the quarters and rounded to the Egyptian pound.
+
+## Drawings
+
+`plans.js` maps each unit code to its drawing. 193 units have their own drawing. 22 use their building's floor plan of record, and the page says so instead of quoting an area from it. The 10 L19-C units have no drawing in the source and show the master plan only. A saved per-unit drawing is withheld if its area no longer matches the sheet.
+
+## Updating
+
+Prices update on their own while the sheet is readable. To change the fallback, replace `data.js` with a fresh snapshot. To add drawings, put the files in `assets/plans` and add entries to `plans.js`.
 
 ## Hosting
 
-A public GitHub Pages site would make the availability snapshot, linked source sheet endpoint, and included drawings accessible. A private repository alone does not make the site private. Do not push these files to a public repository as a deployment test.
+Served by GitHub Pages from this public repository. Everything in it, including the availability snapshot and every drawing, is publicly readable.
