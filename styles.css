@@ -282,7 +282,7 @@ table.plans-table tr.total td{font-size:9.6pt;font-weight:700;}
 .map-col{width:100mm;flex:none;}
 .map-frame{position:relative;line-height:0;}
 .map-frame img{width:100mm;display:block;border:0.6pt solid #c9b9a3;}
-.pin{position:absolute;width:9.5mm;height:12.7mm;transform:translate(-50%,-100%);filter:drop-shadow(0 1.2px 2px rgba(0,0,0,.4));}
+.map-frame img.pin{position:absolute;width:13mm;height:auto;border:0;transform:translate(-50%,-100%);z-index:2;}
 .plan-col{flex:1;min-width:0;}
 .plan-img{width:100%;display:block;border:0.6pt solid #c9b9a3;}
 .cap{font-size:6.8pt;color:#7d6a58;margin-top:1.6mm;letter-spacing:.02em;}
