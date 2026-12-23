@@ -331,3 +331,11 @@ table.plans-table tr.total td{font-size:9.6pt;font-weight:700;}
 .cover-brand-left .p1{font-size:7.6pt;letter-spacing:.18em;text-transform:uppercase;color:var(--khaki);font-weight:700;}
 .cover-brand-left .p2{font-family:var(--serif);font-size:17pt;font-weight:600;margin-top:1mm;line-height:1.1;}
 .doc.ar .cover-brand-left .p2{font-family:var(--ar);font-size:13pt;}
+
+/* ---------- project switcher (outside #app, so it survives every render) ---------- */
+.projnav{max-width:520px;margin:-90px auto 40px;padding:0 16px;display:flex;gap:16px;align-items:baseline;font-size:12px;color:var(--khaki);}
+@media(min-width:720px){.projnav{max-width:640px;}}
+.projnav .lab{font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.6;}
+.projnav a{color:inherit;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:1px;}
+.projnav a.on{color:var(--mulberry);border-bottom-color:currentColor;font-weight:600;}
+@media print{.projnav{display:none;}}

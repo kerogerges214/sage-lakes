@@ -321,3 +321,11 @@ table.plans-table tr.total td{font-size:9.6pt;font-weight:700;}
 #sheet-holder{direction:ltr;}
 .doc.ar .unit-stats{margin:7mm 106mm 0 0;}
 .plan-img{max-height:122mm;object-fit:contain;}
+
+/* ---------- project switcher (outside #app, so it survives every render) ---------- */
+.projnav{max-width:520px;margin:-90px auto 40px;padding:0 16px;display:flex;gap:16px;align-items:baseline;font-size:12px;color:var(--khaki);}
+@media(min-width:720px){.projnav{max-width:640px;}}
+.projnav .lab{font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.6;}
+.projnav a{color:inherit;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:1px;}
+.projnav a.on{color:var(--mulberry);border-bottom-color:currentColor;font-weight:600;}
+@media print{.projnav{display:none;}}
