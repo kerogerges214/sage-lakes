@@ -44,7 +44,7 @@
       noStock: 'The live sheet shows no available units right now.',
       showMore: 'Show {n} more units',
       price: 'Total price', priceM2: 'Price / m²', maintenance: 'Maintenance', outdoor: 'Outdoor area price',
-      gsa: 'GSA area', garden: 'Garden / open area', floor: 'Floor', type: 'Type', activity: 'Activity',
+      gsa: 'GSA area', garden: 'Garden / open area', gardenShort: 'Garden', floor: 'Floor', type: 'Type', activity: 'Activity',
       unitNo: 'Unit number', share: 'Operation', shared: 'Shared',
       facts: 'Unit details', priceCard: 'Price',
       noPlans: 'Installment plans for this project are not in the availability sheet yet.',
@@ -75,7 +75,7 @@
       noStock: 'الشيت المباشر مالوش وحدات متاحة دلوقتي.',
       showMore: 'عرض {n} وحدة أخرى',
       price: 'إجمالي السعر', priceM2: 'سعر المتر', maintenance: 'الصيانة', outdoor: 'سعر المساحة الخارجية',
-      gsa: 'مساحة الوحدة', garden: 'الحديقة / المساحة المفتوحة', floor: 'الدور', type: 'النوع', activity: 'النشاط',
+      gsa: 'مساحة الوحدة', garden: 'الحديقة / المساحة المفتوحة', gardenShort: 'حديقة', floor: 'الدور', type: 'النوع', activity: 'النشاط',
       unitNo: 'رقم الوحدة', share: 'نوع التعامل', shared: 'مشتركة',
       facts: 'تفاصيل الوحدة', priceCard: 'السعر',
       noPlans: 'خطط السداد للمشروع دا لسه مش موجودة في شيت التوافر.',
@@ -414,7 +414,7 @@
       : '';
     return list.map(function (u) {
       var tags = '';
-      if (u.garden) tags += '<span class="tag g">' + esc(t('garden')) + ' ' + num(u.garden) + ' m²</span>';
+      if (u.garden) tags += '<span class="tag g">' + esc(t('gardenShort')) + ' ' + num(u.garden) + ' m²</span>';
       if (u.gsa) tags += '<span class="tag">' + num(u.gsa) + ' m²</span>';
       if (isShare(u)) tags += '<span class="tag s">' + esc(t('shared')) + '</span>';
       tags += '<span class="tag d">' + esc(u.floor) + '</span>';

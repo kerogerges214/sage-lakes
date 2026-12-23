@@ -115,7 +115,7 @@ body[dir="rtl"] .search input{padding:0 38px 0 14px;}
 .unit-price{text-align:end;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;}
 .unit-price small{display:block;font-size:10px;font-weight:500;color:var(--muted);letter-spacing:.04em;}
 .unit-tags{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;}
-.tag{font-size:10px;padding:3px 8px;border-radius:6px;background:var(--gold-soft);color:var(--khaki);font-weight:600;letter-spacing:.02em;}
+.tag{font-size:10px;padding:3px 8px;white-space:nowrap;border-radius:6px;background:var(--gold-soft);color:var(--khaki);font-weight:600;letter-spacing:.02em;}
 .tag.g{background:#EAF3E4;color:#4A6B2E;}
 .tag.d{background:#F3E7EC;color:var(--mulberry);}
 

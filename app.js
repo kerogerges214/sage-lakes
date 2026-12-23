@@ -500,7 +500,7 @@
       : '';
     return list.map(function (u) {
       var tags = '';
-      if (u.garden) tags += '<span class="tag g">' + esc(t('garden')) + ' ' + num(u.garden) + ' m²</span>';
+      if (u.garden) tags += '<span class="tag g">' + esc(t('gardenShort')) + ' ' + num(u.garden) + ' m²</span>';
       if (u.gsa) tags += '<span class="tag">' + num(u.gsa) + ' m²</span>';
       tags += '<span class="tag d">' + esc(floorLabel(u.floor)) + ' · ' + esc(u.building) + '</span>';
       return '<button type="button" class="unit" data-act="open" data-val="' + esc(u.code) + '">' +
