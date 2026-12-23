@@ -1,0 +1,692 @@
+/* Squares Developments — project offer tool (shared engine)
+   Used by /remeny/ and /west-view/. Each page supplies window.PROJECT (project.js)
+   and window.PROJECT_SNAPSHOT (data.js). Prices are read live from the project's tab
+   of the availability sheet; the snapshot is only a fallback and is never offered
+   to a client as if it were live. */
+(function () {
+  'use strict';
+
+  var P = window.PROJECT || {};
+  var SNAP = window.PROJECT_SNAPSHOT || { cols: [], rows: [] };
+  var SHEET_ID = P.sheetId;
+  var TAB = P.tab;
+
+  /* column labels (lower case) -> unit fields */
+  var ALIASES = {
+    code: ['unit code'],
+    type: ['type'],
+    activity: ['activity'],
+    floor: ['floor'],
+    gsa: ['gsa area'],
+    garden: ['garden/open area'],
+    pm2: ['price/m2'],
+    outdoor: ['outdoor price'],
+    price: ['unit price', 'price'],
+    maintenance: ['maintenance'],
+    status: ['unit status'],
+    share: ['operation type']
+  };
+
+  var T = {
+    en: {
+      eyebrow: 'Squares Developments',
+      h1: 'Availability & prices',
+      lead: 'Live from the {p} availability sheet. Search a code, or filter by type, floor or area.',
+      step0: 'Search by code', step1: '{t}', step2: 'Floor', step3: 'Area (m²)',
+      all: 'All', allSizes: 'All areas', sizeOption: '{a} m²',
+      searchPh: 'Search unit code — e.g. {c}',
+      units: '{n} units', oneUnit: '1 unit',
+      empty: 'No available units match. Try another filter.',
+      noStock: 'The live sheet shows no available units right now.',
+      showMore: 'Show {n} more units',
+      price: 'Total price', priceM2: 'Price / m²', maintenance: 'Maintenance', outdoor: 'Outdoor area price',
+      gsa: 'GSA area', garden: 'Garden / open area', floor: 'Floor', type: 'Type', activity: 'Activity',
+      unitNo: 'Unit number', share: 'Operation', shared: 'Shared',
+      facts: 'Unit details', priceCard: 'Price',
+      noPlans: 'Installment plans for this project are not in the availability sheet yet.',
+      downloadPdf: 'Download PDF', print: 'Print', clientSheet: 'Client sheet',
+      back: 'Back', retry: 'Refresh',
+      live: 'Live from the availability sheet', offline: 'Historical copy — sheet data from {d}',
+      historical: 'HISTORICAL',
+      notVerified: 'Not verified against the live sheet. Offers and PDFs stay locked until the sheet reads again.',
+      exportLocked: 'Export is locked while the sheet cannot be read, so a historical copy cannot go out as an offer. Tap Refresh.',
+      checked: 'checked {t}',
+      preparing: 'Preparing PDF…', pdfSaved: 'Saved {f}', pdfFail: 'Could not build the PDF here. Use Print instead.',
+      sheetTitle: 'Price Offer', sheetPrepared: 'Prepared {d}', priceAsOf: 'Prices read {d} at {t}',
+      note: 'All amounts in Egyptian Pounds (EGP). Prices are read from the live availability sheet and are subject to unit availability and management approval.',
+      clientName: 'Client name', signature: 'Signature', dateLabel: 'Date', egp: 'EGP',
+      close: 'Squares Developments', unitPage: 'Unit location & plan', planRef: 'Floor plan · {f}',
+      mapCaption: 'Project location', mapOverview: 'Project location',
+      area: 'Area', asOf: 'Availability as of {d}'
+    },
+    ar: {
+      eyebrow: 'سكويرز للتطوير العقاري',
+      h1: 'الوحدات المتاحة والأسعار',
+      lead: 'مباشر من شيت توافر {p}. ابحث بالكود أو فلتر بالنوع أو الدور أو المساحة.',
+      step0: 'البحث بالكود', step1: '{t}', step2: 'الدور', step3: 'المساحة (م²)',
+      all: 'الكل', allSizes: 'كل المساحات', sizeOption: '{a} م²',
+      searchPh: 'ابحث بكود الوحدة — مثال {c}',
+      units: '{n} وحدة', oneUnit: 'وحدة واحدة',
+      empty: 'لا توجد وحدات متاحة مطابقة. جرّب فلتر آخر.',
+      noStock: 'الشيت المباشر مالوش وحدات متاحة دلوقتي.',
+      showMore: 'عرض {n} وحدة أخرى',
+      price: 'إجمالي السعر', priceM2: 'سعر المتر', maintenance: 'الصيانة', outdoor: 'سعر المساحة الخارجية',
+      gsa: 'مساحة الوحدة', garden: 'الحديقة / المساحة المفتوحة', floor: 'الدور', type: 'النوع', activity: 'النشاط',
+      unitNo: 'رقم الوحدة', share: 'نوع التعامل', shared: 'مشتركة',
+      facts: 'تفاصيل الوحدة', priceCard: 'السعر',
+      noPlans: 'خطط السداد للمشروع دا لسه مش موجودة في شيت التوافر.',
+      downloadPdf: 'تحميل PDF', print: 'طباعة', clientSheet: 'ورقة العميل',
+      back: 'رجوع', retry: 'تحديث',
+      live: 'مباشر من شيت التوافر', offline: 'نسخة تاريخية — بيانات الشيت بتاريخ {d}',
+      historical: 'تاريخية',
+      notVerified: 'غير متحقق منها على الشيت المباشر. تصدير الأوفرات وملفات PDF مقفول لحد ما الشيت يقرأ تاني.',
+      exportLocked: 'التصدير مقفول طالما الشيت مش مقروء، عشان النسخة التاريخية متطلعش أوفر. اضغط تحديث.',
+      checked: 'آخر تحديث {t}',
+      preparing: 'جاري تجهيز الـ PDF…', pdfSaved: 'تم حفظ {f}', pdfFail: 'تعذر تجهيز الـ PDF. استخدم طباعة.',
+      sheetTitle: 'عرض سعر', sheetPrepared: 'بتاريخ {d}', priceAsOf: 'الأسعار مقروءة {d} الساعة {t}',
+      note: 'جميع المبالغ بالجنيه المصري. الأسعار مقروءة من شيت التوافر المباشر وتخضع لتوافر الوحدة وموافقة الإدارة.',
+      clientName: 'اسم العميل', signature: 'التوقيع', dateLabel: 'التاريخ', egp: 'ج.م',
+      close: 'سكويرز للتطوير', unitPage: 'موقع الوحدة والمخطط', planRef: 'مخطط الدور · {f}',
+      mapCaption: 'موقع المشروع', mapOverview: 'موقع المشروع',
+      area: 'المساحة', asOf: 'بيانات التوافر بتاريخ {d}'
+    }
+  };
+
+  var S = { lang: 'en', primary: 'all', special: false, floor: 'all', size: 'all', q: '', code: null, view: 'list', limit: 30 };
+  var DATA = { units: [], live: false, at: null, verified: false, loaded: false, empty: false, reason: null };
+
+  var app = document.getElementById('app');
+  var sheetWrap = document.getElementById('print-sheet');
+  var sheetEl = document.getElementById('sheet');
+
+  /* ---------------- helpers ---------------- */
+
+  function t(key, vars) {
+    var s = (T[S.lang] && T[S.lang][key]) || T.en[key] || key;
+    if (vars) Object.keys(vars).forEach(function (k) { s = s.replace('{' + k + '}', vars[k]); });
+    return s;
+  }
+  var nf = new Intl.NumberFormat('en-US');
+  function num(n) { return n === null || n === undefined || n === '' || isNaN(n) ? '—' : nf.format(Math.round(n)); }
+  function money(n) { return n === null || n === undefined || isNaN(n) ? '—' : (S.lang === 'ar' ? 'ج.م ' : 'EGP ') + num(n); }
+  function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function dstr(d) { try { return d.toLocaleDateString(S.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return d.toDateString(); } }
+  function tstr(d) { try { return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+  function normCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function isShare(u) { return /share/i.test(String(u.share || '')) || / A$/i.test(String(u.code || '')); }
+
+  /* ---------------- data ---------------- */
+
+  function indexOfLabel(cols, aliases) {
+    for (var a = 0; a < aliases.length; a++) {
+      for (var i = 0; i < cols.length; i++) {
+        if (String(cols[i] || '').trim().toLowerCase() === aliases[a]) return i;
+      }
+    }
+    return -1;
+  }
+
+  function buildIndex(cols) {
+    var idx = {};
+    Object.keys(ALIASES).forEach(function (k) { idx[k] = indexOfLabel(cols, ALIASES[k]); });
+    return idx;
+  }
+
+  function toUnit(row, idx) {
+    var u = {};
+    Object.keys(ALIASES).forEach(function (k) {
+      var i = idx[k];
+      var v = i === -1 ? null : row[i];
+      if (v === '' || v === undefined) v = null;
+      u[k] = v;
+    });
+    if (!u.code) return null;
+    ['gsa', 'garden', 'pm2', 'outdoor', 'price', 'maintenance'].forEach(function (k) {
+      u[k] = (u[k] === null || u[k] === '' || isNaN(Number(u[k]))) ? null : Number(u[k]);
+    });
+    u.code = String(u.code).trim();
+    u.floor = u.floor === null ? '' : String(u.floor).trim();
+    u.type = u.type === null ? '' : String(u.type).trim();
+    u.activity = u.activity === null ? '' : String(u.activity).trim();
+    return u;
+  }
+
+  function rowsToUnits(cols, rows) {
+    var idx = buildIndex(cols);
+    var out = [];
+    rows.forEach(function (row) {
+      var status = idx.status === -1 ? 'available' : String(row[idx.status] === null || row[idx.status] === undefined ? '' : row[idx.status]).trim().toLowerCase();
+      if (status !== 'available') return;
+      var u = toUnit(row, idx);
+      if (u) out.push(u);
+    });
+    return out;
+  }
+
+  function looksLikeSheet(cols) {
+    var l = cols.map(function (c) { return String(c || '').trim().toLowerCase(); });
+    return l.indexOf('unit code') !== -1 && l.indexOf('gsa area') !== -1 && l.indexOf('unit status') !== -1 && (l.indexOf('price') !== -1 || l.indexOf('unit price') !== -1);
+  }
+
+  function sortUnits(list) {
+    var order = (P.floorOrder || []);
+    return list.sort(function (a, b) {
+      var d = order.indexOf(a.floor) - order.indexOf(b.floor);
+      if (d) return d;
+      d = String(a.code).localeCompare(String(b.code), undefined, { numeric: true });
+      return d;
+    });
+  }
+
+  function load() {
+    var url = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:json&sheet=' + encodeURIComponent(TAB) + '&t=' + Date.now();
+    return fetch(url, { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (txt) {
+        var j;
+        try { j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch (e) { throw new Error('unreadable answer'); }
+        var table = j.table || {};
+        var cols = (table.cols || []).map(function (c) { return c.label || ''; });
+        if (!looksLikeSheet(cols)) throw new Error('unexpected sheet layout');
+        var rows = (table.rows || []).map(function (r) { return (r.c || []).map(function (c) { return c ? c.v : null; }); });
+        var units = rowsToUnits(cols, rows);
+        DATA = { units: sortUnits(units), live: true, at: new Date(), verified: true, loaded: true, empty: units.length === 0, reason: null };
+      })
+      .catch(function (err) {
+        DATA = {
+          units: sortUnits(rowsToUnits(SNAP.cols || [], SNAP.rows || [])), live: false,
+          at: SNAP.asOf ? new Date(SNAP.asOf) : null,
+          verified: false, loaded: true, empty: false, reason: String((err && err.message) || err || 'read failed')
+        };
+      });
+  }
+
+  function unit() {
+    if (!S.code) return null;
+    return DATA.units.filter(function (u) { return normCode(u.code) === normCode(S.code); })[0] || null;
+  }
+
+  function primaryOf(u) { return P.primary === 'activity' ? (u.activity || '—') : (u.type || '—'); }
+
+  function primaries() {
+    var seen = {}, out = [];
+    DATA.units.forEach(function (u) {
+      var k = primaryOf(u);
+      if (!seen[k]) { seen[k] = 0; }
+      seen[k]++;
+    });
+    Object.keys(seen).forEach(function (k) { out.push([k, seen[k]]); });
+    var order = P.primaryOrder || [];
+    return out.sort(function (a, b) {
+      var d = (order.indexOf(a[0]) === -1 ? 99 : order.indexOf(a[0])) - (order.indexOf(b[0]) === -1 ? 99 : order.indexOf(b[0]));
+      return d || a[0].localeCompare(b[0]);
+    });
+  }
+
+  function floors() {
+    var seen = {}, out = [];
+    DATA.units.forEach(function (u) { if (!seen[u.floor]) { seen[u.floor] = 0; } seen[u.floor]++; });
+    Object.keys(seen).forEach(function (k) { out.push([k, seen[k]]); });
+    var order = P.floorOrder || [];
+    return out.sort(function (a, b) {
+      var d = (order.indexOf(a[0]) === -1 ? 99 : order.indexOf(a[0])) - (order.indexOf(b[0]) === -1 ? 99 : order.indexOf(b[0]));
+      return d || a[0].localeCompare(b[0]);
+    });
+  }
+
+  function sizesIn() {
+    var seen = {}, out = [];
+    DATA.units.forEach(function (u) {
+      if (S.primary !== 'all' && primaryOf(u) !== S.primary) return;
+      if (S.special && !isShare(u)) return;
+      if (S.floor !== 'all' && u.floor !== S.floor) return;
+      if (u.gsa === null) return;
+      if (!seen[u.gsa]) { seen[u.gsa] = 0; }
+      seen[u.gsa]++;
+    });
+    Object.keys(seen).forEach(function (k) { out.push([Number(k), seen[k]]); });
+    return out.sort(function (a, b) { return a[0] - b[0]; });
+  }
+
+  function filtered() {
+    var qc = normCode(S.q);
+    if (qc) return DATA.units.filter(function (u) { return normCode(u.code).indexOf(qc) !== -1; });
+    return DATA.units.filter(function (u) {
+      if (S.primary !== 'all' && primaryOf(u) !== S.primary) return false;
+      if (S.special && !isShare(u)) return false;
+      if (S.floor !== 'all' && u.floor !== S.floor) return false;
+      if (S.size !== 'all' && Number(u.gsa) !== Number(S.size)) return false;
+      return true;
+    });
+  }
+
+  function keepSizeValid() {
+    if (S.size === 'all') return;
+    var ok = sizesIn().some(function (p) { return String(p[0]) === String(S.size); });
+    if (!ok) S.size = 'all';
+  }
+
+  /* ---------------- views ---------------- */
+
+  function headerHTML() {
+    return '<div class="topbar"><div class="topbar-in">' +
+      '<a class="brand-link" href="../"><span class="brand-mark">' + esc(P.name) + '</span></a>' +
+      '<div class="brand-meta"><div class="brand-name">' + esc(P.fullName || P.name) + '</div><div class="brand-sub">' + esc(P.sub || '') + '</div></div>' +
+      '<div class="lang">' +
+      '<button type="button" data-act="lang" data-val="en" class="' + (S.lang === 'en' ? 'on' : '') + '">EN</button>' +
+      '<button type="button" data-act="lang" data-val="ar" class="' + (S.lang === 'ar' ? 'on' : '') + '">ع</button>' +
+      '</div></div></div>';
+  }
+
+  function histBannerHTML() {
+    if (DATA.verified || !DATA.loaded) return '';
+    return '<div class="hist-banner"><b>' + esc(t('historical')) + '</b><span>' + esc(t('notVerified')) + '</span></div>';
+  }
+
+  function statusHTML() {
+    var when = DATA.at ? tstr(DATA.at) : '';
+    var day = DATA.at ? dstr(DATA.at) : '';
+    var label = DATA.live ? (t('live') + ' · ' + t('checked', { t: when })) : t('offline', { d: day });
+    var txt = DATA.live ? esc(label) : esc(label) + ' · <b class="histb">' + esc(t('historical')) + '</b>';
+    var note = DATA.live ? '' : '<div class="hist-note">' + esc(t('notVerified')) + '</div>';
+    return '<div class="status' + (DATA.live ? '' : ' hist') + '"><span class="dot' + (DATA.live ? '' : ' off') + '"></span><span>' + txt + '</span>' +
+      '<button type="button" data-act="reload" style="margin-inline-start:auto">' + esc(t('retry')) + '</button></div>' + note;
+  }
+
+  function listHTML() {
+    var ps = primaries();
+    var fs = floors();
+    var n = filtered().length;
+    var html = headerHTML();
+    html += '<div class="wrap">';
+    html += '<div class="intro"><div class="eyebrow">' + esc(t('eyebrow')) + '</div>' +
+      '<h1>' + esc(t('h1')) + '</h1>' +
+      '<p>' + esc(t('lead', { p: P.name })) + '</p></div>';
+    html += histBannerHTML();
+
+    html += '<div class="section"><div class="section-head"><span class="step">01</span><h2>' + esc(t('step0')) + '</h2></div>' +
+      '<div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
+      '<input id="q" type="search" inputmode="search" autocomplete="off" placeholder="' + esc(t('searchPh', { c: P.exampleCode || 'RG-C-GR40-S41' })) + '" value="' + esc(S.q) + '"></div></div>';
+
+    html += '<div class="section"><div class="section-head"><span class="step">02</span><h2>' + esc(t('step1', { t: P.primaryLabel || 'Type' })) + '</h2></div><div class="chips" id="primary-chips">';
+    html += '<button type="button" class="chip' + (S.primary === 'all' && !S.special ? ' on' : '') + '" data-act="primary" data-val="all">' + esc(t('all')) + '<span class="n">' + num(DATA.units.length) + '</span></button>';
+    ps.forEach(function (p) {
+      html += '<button type="button" class="chip' + (S.primary === p[0] && !S.special ? ' on' : '') + '" data-act="primary" data-val="' + esc(p[0]) + '">' + esc(p[0]) + '<span class="n">' + p[1] + '</span></button>';
+    });
+    if (P.special) {
+      var sc = DATA.units.filter(isShare).length;
+      html += '<button type="button" class="chip gold' + (S.special ? ' on' : '') + '" data-act="special">' + esc(P.special) + '<span class="n">' + sc + '</span></button>';
+    }
+    html += '</div></div>';
+
+    html += '<div class="section"><div class="section-head"><span class="step">03</span><h2>' + esc(t('step2')) + '</h2></div><div class="chips" id="floor-chips">';
+    html += '<button type="button" class="chip' + (S.floor === 'all' ? ' on' : '') + '" data-act="floor" data-val="all">' + esc(t('all')) + '</button>';
+    fs.forEach(function (f) {
+      html += '<button type="button" class="chip' + (S.floor === f[0] ? ' on' : '') + '" data-act="floor" data-val="' + esc(f[0]) + '">' + esc(f[0]) + '<span class="n">' + f[1] + '</span></button>';
+    });
+    html += '</div></div>';
+
+    html += '<div class="section"><div class="section-head"><span class="step">04</span><h2>' + esc(t('step3')) + '</h2></div>' +
+      '<div class="sizes"><select id="size" aria-label="' + esc(t('step3')) + '">' +
+      '<option value="all"' + (S.size === 'all' ? ' selected' : '') + '>' + esc(t('allSizes')) + ' · ' + num(sizesIn().reduce(function (a, p) { return a + p[1]; }, 0)) + '</option>' +
+      sizesIn().map(function (p) {
+        return '<option value="' + esc(p[0]) + '"' + (String(S.size) === String(p[0]) ? ' selected' : '') + '>' + esc(t('sizeOption', { a: num(p[0]) })) + ' · ' + p[1] + '</option>';
+      }).join('') +
+      '</select></div></div>';
+
+    html += '<div class="section"><div class="section-head"><h2 id="result-count" style="font-size:15px">' + (n === 1 ? esc(t('oneUnit')) : esc(t('units', { n: num(n) }))) + '</h2></div><div class="list" id="results">' + resultsHTML() + '</div></div>';
+    html += statusHTML();
+    html += '</div>';
+    return html;
+  }
+
+  function resultsHTML() {
+    var all = filtered();
+    if (!all.length) {
+      if (DATA.live && DATA.empty) return '<div class="empty">' + esc(t('noStock')) + '</div>';
+      return '<div class="empty">' + esc(t('empty')) + '</div>';
+    }
+    var list = all.slice(0, S.limit);
+    var more = all.length > list.length
+      ? '<button type="button" class="btn btn-ghost" data-act="more">' + esc(t('showMore', { n: num(all.length - list.length) })) + '</button>'
+      : '';
+    return list.map(function (u) {
+      var tags = '';
+      if (u.garden) tags += '<span class="tag g">' + esc(t('garden')) + ' ' + num(u.garden) + ' m²</span>';
+      if (u.gsa) tags += '<span class="tag">' + num(u.gsa) + ' m²</span>';
+      if (isShare(u)) tags += '<span class="tag s">' + esc(t('shared')) + '</span>';
+      tags += '<span class="tag d">' + esc(u.floor) + '</span>';
+      return '<button type="button" class="unit" data-act="open" data-val="' + esc(u.code) + '">' +
+        '<div><div class="unit-code">' + esc(u.code) + '</div>' +
+        '<div class="unit-meta">' + esc(primaryOf(u)) + (P.primary === 'activity' && u.type ? ' · ' + esc(u.type) : '') + '</div></div>' +
+        '<div class="unit-price">' + num(u.price) + '<small>' + esc(t('egp')) + '</small></div>' +
+        '<div class="unit-tags">' + tags + '</div></button>';
+    }).join('') + more;
+  }
+
+  function fact(k, v) { return '<div class="fact"><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div></div>'; }
+
+  function unitHTML() {
+    var u = unit();
+    if (!u) return listHTML();
+    var html = headerHTML();
+    html += '<div class="wrap">';
+    html += histBannerHTML();
+    html += '<button type="button" class="back" data-act="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>' + esc(t('back')) + '</button>';
+    html += '<div class="detail-head"><div class="code">' + esc(u.code) + '</div><div class="sub">' + esc(primaryOf(u)) + (P.primary === 'activity' && u.type ? ' · ' + esc(u.type) : '') + ' · ' + esc(u.floor) + '</div></div>';
+    html += '<div class="facts">' +
+      fact(t('type'), esc(P.primary === 'activity' ? (u.activity || '—') : (u.type || '—'))) +
+      fact(t('floor'), esc(u.floor || '—')) +
+      fact(t('gsa'), u.gsa ? num(u.gsa) + ' m²' : '—') +
+      fact(t('garden'), u.garden ? num(u.garden) + ' m²' : '—') +
+      fact(t('priceM2'), u.pm2 ? num(u.pm2) : '—') +
+      fact(t('outdoor'), u.outdoor ? num(u.outdoor) : '—') +
+      '</div>';
+    html += '<div class="section"><div class="section-head"><h2>' + esc(t('priceCard')) + '</h2></div><div class="plans">' +
+      '<div class="plan on"><div class="plan-top"><span class="plan-name">' + esc(t('price')) + '</span><span class="plan-radio"></span></div>' +
+      '<div class="plan-rows">' +
+      '<div class="prow big"><span class="k">' + esc(t('price')) + '</span><span class="v">' + money(u.price) + '</span></div>' +
+      '<div class="prow"><span class="k">' + esc(t('maintenance')) + '</span><span class="v">' + money(u.maintenance) + '</span></div>' +
+      '<div class="prow"><span class="k">' + esc(t('priceM2')) + '</span><span class="v">' + (u.pm2 ? num(u.pm2) : '—') + '</span></div>' +
+      '</div></div></div>' +
+      '<div class="lock-note">' + esc(t('noPlans')) + '</div></div>';
+    var locked = !DATA.verified;
+    var dis = locked ? ' disabled aria-disabled="true"' : '';
+    html += '<div class="actions">' +
+      '<button type="button" class="btn btn-primary" data-act="download"' + dis + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 12v6"/><path d="M9 15l3 3 3-3"/></svg>' + esc(t('downloadPdf')) + '</button>' +
+      '<div class="actions-row">' +
+      '<button type="button" class="btn btn-ghost" data-act="sheet"' + dis + '>' + esc(t('print')) + '</button>' +
+      '<button type="button" class="btn btn-ghost" data-act="sheet-view"' + dis + '>' + esc(t('clientSheet')) + '</button>' +
+      '</div></div>' +
+      (locked ? '<div class="lock-note">' + esc(t('exportLocked')) + '</div>' : '');
+    html += statusHTML();
+    html += '</div>';
+    return html;
+  }
+
+  /* ---------------- offer document ---------------- */
+
+  function priceStamp() {
+    if (!DATA.at) return '';
+    return t('priceAsOf', { d: dstr(DATA.at), t: tstr(DATA.at) });
+  }
+
+  function planFor(u) {
+    var m = P.floorPlans || {};
+    var key = u.floor;
+    return m[key] || null;
+  }
+
+  function pricePageHTML(u) {
+    var now = new Date();
+    var h = '<section class="pg pg-cover">';
+    h += '<div class="cover-top"><div class="cover-brand-left"><div class="p1">' + esc(t('eyebrow')) + '</div><div class="p2">' + esc(P.fullName || P.name) + '</div></div>' +
+      '<div class="cover-brand"><div class="p1">' + esc(P.sub || '') + '</div></div></div>';
+    h += '<div class="cover-title">' + esc(t('sheetTitle')) + '</div>';
+    h += '<div class="cover-sub">' + esc(t('sheetPrepared', { d: dstr(now) })) + ' · ' + esc(priceStamp()) + '</div>';
+
+    h += '<div class="sum-strip">';
+    h += '<div class="sum hi"><div class="k">' + esc(t('price')) + '</div><div class="v">' + num(u.price) + '</div><div class="c">' + esc(t('egp')) + '</div></div>';
+    h += '<div class="sum"><div class="k">' + esc(t('priceM2')) + '</div><div class="v">' + num(u.pm2) + '</div><div class="c">' + esc(t('egp')) + '</div></div>';
+    h += '<div class="sum"><div class="k">' + esc(t('maintenance')) + '</div><div class="v">' + num(u.maintenance) + '</div><div class="c">' + esc(t('egp')) + '</div></div>';
+    h += '<div class="sum"><div class="k">' + esc(t('gsa')) + '</div><div class="v">' + num(u.gsa) + '</div><div class="c">m²</div></div>';
+    h += '</div>';
+
+    var rows = [
+      [t('unitNo') === 'Unit number' ? 'Unit code' : 'كود الوحدة', esc(u.code), t('type'), esc(P.primary === 'activity' ? (u.activity || '—') : (u.type || '—'))],
+      [t('floor'), esc(u.floor || '—'), t('priceM2'), u.pm2 ? '<span dir="ltr">' + num(u.pm2) + '</span>' : '—'],
+      [t('gsa'), u.gsa ? '<span dir="ltr">' + num(u.gsa) + ' m²</span>' : '—', t('garden'), u.garden ? '<span dir="ltr">' + num(u.garden) + ' m²</span>' : '—'],
+      [t('outdoor'), u.outdoor ? '<span dir="ltr">' + num(u.outdoor) + '</span>' : '—', t('maintenance'), u.maintenance ? '<span dir="ltr">' + num(u.maintenance) + '</span>' : '—']
+    ];
+
+    h += '<div class="cover-body">';
+    h += '<div class="cover-col-l"><h3>' + esc(t('facts')) + '</h3><table class="sheet-facts">' +
+      rows.map(function (r) { return '<tr><th>' + esc(r[0]) + '</th><td>' + r[1] + '</td><th>' + esc(r[2]) + '</th><td>' + r[3] + '</td></tr>'; }).join('') +
+      '</table></div>';
+    h += '<div class="cover-col-r"><h3>' + esc(t('priceCard')) + '</h3>' +
+      '<table class="plans-table"><tbody>' +
+      '<tr class="total"><th>' + esc(t('price')) + '</th><td class="on">' + money(u.price) + '</td></tr>' +
+      '<tr><th>' + esc(t('priceM2')) + '</th><td>' + num(u.pm2) + '</td></tr>' +
+      '<tr><th>' + esc(t('maintenance')) + '</th><td>' + num(u.maintenance) + '</td></tr>' +
+      '<tr><th>' + esc(t('gsa')) + '</th><td>' + num(u.gsa) + ' m²</td></tr>' +
+      '<tr><th>' + esc(t('garden')) + '</th><td>' + (u.garden ? num(u.garden) + ' m²' : '—') + '</td></tr>' +
+      '</tbody></table><div class="cover-note">' + esc((priceStamp() ? priceStamp() + ' · ' : '') + t('note')) + '</div></div></div>';
+
+    h += '<div class="accept"><div class="af"><div class="f"></div><div class="lab">' + esc(t('clientName')) + '</div></div>' +
+      '<div class="af"><div class="f"></div><div class="lab">' + esc(t('signature')) + '</div></div>' +
+      '<div class="af narrow"><div class="f"></div><div class="lab">' + esc(t('dateLabel')) + '</div></div></div>';
+    h += '<div class="cover-foot"><img src="../shared/print/sq-logo-cream.png" alt=""><span>' + esc(t('close')) + '</span></div>';
+    h += '</section>';
+    return h;
+  }
+
+  function unitPageHTML(u) {
+    var plan = planFor(u);
+    var h = '<section class="pg pg-unit' + (plan ? '' : ' solo') + '">';
+    h += '<div class="unit-head"><div class="unit-head-l"><div class="eyebrow">' + esc(t('eyebrow')) + '</div>' +
+      '<div class="unit-title">' + esc(t('unitPage')) + ' · <span class="mono">' + esc(u.code) + '</span></div></div>' +
+      '<div class="unit-head-r">' + esc(primaryOf(u)) + ' · ' + esc(u.floor) +
+      (priceStamp() ? '<div class="stamp">' + esc(priceStamp()) + '</div>' : '') + '</div></div>';
+    h += '<div class="unit-body' + (plan ? '' : ' solo') + '">';
+    h += '<div class="map-col"><div class="map-frame"><img src="assets/location.jpg" alt=""></div>' +
+      '<div class="cap">' + esc(t('mapCaption')) + '</div></div>';
+    if (plan) {
+      h += '<div class="plan-col"><img class="plan-img" src="' + esc(plan) + '" alt="">' +
+        '<div class="cap">' + esc(t('planRef', { f: u.floor })) + '</div></div>';
+    }
+    var stats = '<div class="unit-stats">' +
+      '<div class="s"><div class="k">' + esc(t('gsa')) + '</div><div class="v">' + (u.gsa ? '<span dir="ltr">' + num(u.gsa) + ' m²</span>' : '—') + '</div></div>' +
+      '<div class="s"><div class="k">' + esc(t('price')) + '</div><div class="v">' + money(u.price) + '</div></div>' +
+      '<div class="s"><div class="k">' + esc(t('priceM2')) + '</div><div class="v">' + (u.pm2 ? num(u.pm2) : '—') + '</div></div>' +
+      '<div class="s"><div class="k">' + esc(t('maintenance')) + '</div><div class="v">' + money(u.maintenance) + '</div></div>' +
+      '</div>';
+    if (!plan) { h += '<div class="solo-facts">' + stats + '</div>'; }
+    h += '</div>';
+    if (plan) h += stats;
+    h += '<div class="cover-foot unit-foot"><img src="../shared/print/sq-logo-cream.png" alt=""><span>' + esc(t('close')) + '</span></div>';
+    h += '</section>';
+    return h;
+  }
+
+  function brandPageHTML() {
+    return '<section class="pg pg-brand">' +
+      '<div class="brand-mid">' +
+      '<img class="sq-mark" src="../shared/print/sq-logo-cream.png" alt="Squares Developments">' +
+      '<div class="brand-rule"></div>' +
+      '<div class="brand-project">' + esc(P.fullName || P.name) + '</div>' +
+      '<div class="brand-place">' + esc(P.sub || '') + '</div>' +
+      '</div></section>';
+  }
+
+  function slidePageHTML(name) {
+    return '<section class="pg pg-slide"><img src="../shared/print/s-' + name + '.jpg" alt=""></section>';
+  }
+
+  function docHTML() {
+    var u = unit();
+    if (!u) return '';
+    var h = brandPageHTML();
+    ['09', '10', '11', '12', '13', '14', '15', '16'].forEach(function (n) { h += slidePageHTML(n); });
+    h += unitPageHTML(u);
+    h += pricePageHTML(u);
+    return h;
+  }
+
+  function showSheet() {
+    if (!DATA.verified) return;
+    sheetEl.innerHTML = docHTML();
+    sheetEl.className = 'doc' + (S.lang === 'ar' ? ' ar' : '');
+    sheetEl.setAttribute('dir', S.lang === 'ar' ? 'rtl' : 'ltr');
+    sheetWrap.classList.add('on');
+    fitSheet();
+  }
+
+  function fitSheet() {
+    var holder = document.getElementById('sheet-holder');
+    var natural = 1122.5;
+    var avail = sheetWrap.clientWidth - 24;
+    var f = Math.min(1, avail / natural);
+    sheetEl.style.transform = 'scale(' + f + ')';
+    sheetEl.style.transformOrigin = 'top left';
+    holder.style.height = (sheetEl.offsetHeight * f + 24) + 'px';
+    holder.style.width = (natural * f) + 'px';
+    holder.style.margin = '0 auto';
+  }
+
+  function waitImages() {
+    var imgs = [].slice.call(document.querySelectorAll('#print-sheet img'));
+    return Promise.all(imgs.map(function (im) {
+      return im.complete ? Promise.resolve() : new Promise(function (res) { im.onload = res; im.onerror = res; });
+    }));
+  }
+
+  /* ---------------- PDF ---------------- */
+
+  var PDF_BUSY = false;
+
+  function imageBytes(src) {
+    return fetch(src, { cache: 'force-cache' })
+      .then(function (r) { if (!r.ok) throw new Error('image ' + src); return r.arrayBuffer(); })
+      .then(function (b) { return new Uint8Array(b); });
+  }
+
+  function renderPage(node) {
+    return window.html2canvas(node, { scale: 2.5, backgroundColor: '#ffffff', useCORS: true, logging: false, imageTimeout: 20000 })
+      .then(function (canvas) { return canvas.toDataURL('image/jpeg', 0.92); });
+  }
+
+  function buildPdf() {
+    var JsPDF = (window.jspdf || {}).jsPDF;
+    if (!JsPDF || !window.html2canvas) return Promise.reject(new Error('pdf engine not loaded'));
+    var doc = new JsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+    var pages = [].slice.call(sheetEl.querySelectorAll('.pg'));
+    var i = 0;
+    function step() {
+      if (i >= pages.length) return Promise.resolve(doc);
+      var node = pages[i];
+      if (i > 0) doc.addPage('a4', 'landscape');
+      var work;
+      if (node.classList.contains('pg-slide')) {
+        work = imageBytes(node.querySelector('img').src).then(function (bytes) { doc.addImage(bytes, 'JPEG', 0, 0, 297, 210); });
+      } else {
+        work = renderPage(node).then(function (data) { doc.addImage(data, 'JPEG', 0, 0, 297, 210); });
+      }
+      i++;
+      return work.then(step);
+    }
+    return step();
+  }
+
+  function toast(msg, bad) {
+    var el = document.getElementById('toast');
+    if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+    el.textContent = msg;
+    el.className = 'toast on' + (bad ? ' bad' : '');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.className = 'toast'; }, 6000);
+  }
+
+  function downloadOffer() {
+    if (!DATA.verified || PDF_BUSY) return;
+    var u = unit();
+    if (!u) return;
+    PDF_BUSY = true;
+    var back = S.view;
+    S.view = 'sheet';
+    render();
+    var btn = document.querySelector('[data-act="print"]');
+    if (btn) { btn.disabled = true; btn.textContent = t('preparing'); }
+    sheetEl.style.transform = 'none';
+    var fonts = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+    Promise.all([waitImages(), fonts]).then(buildPdf).then(function (doc) {
+      var name = (P.filePrefix || 'Offer') + '-' + u.code + '.pdf';
+      doc.save(name);
+      toast(t('pdfSaved', { f: name }));
+    }).catch(function (err) {
+      toast(t('pdfFail'), true);
+      if (window.console) console.error(err);
+    }).then(function () {
+      PDF_BUSY = false;
+      sheetEl.style.transform = '';
+      S.view = back;
+      render();
+    });
+  }
+
+  /* ---------------- render ---------------- */
+
+  function render() {
+    document.documentElement.lang = S.lang;
+    document.body.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+    if (DATA.loaded && !DATA.verified && S.view === 'sheet') S.view = S.code && unit() ? 'unit' : 'list';
+    if (S.view === 'sheet' && S.code) {
+      app.innerHTML = '<div class="wrap offer-toolbar">' +
+        '<div style="display:flex;gap:8px;align-items:center">' +
+        '<button type="button" class="btn btn-ghost" style="width:auto;padding:0 16px;flex:none" data-act="sheet-back">' + esc(t('back')) + '</button>' +
+        '<button type="button" class="btn btn-primary" style="height:44px" data-act="print">' + esc(t('print')) + '</button>' +
+        '</div></div>';
+      showSheet();
+      return;
+    }
+    sheetWrap.classList.remove('on');
+    app.innerHTML = S.view === 'unit' ? unitHTML() : listHTML();
+  }
+
+  function refreshResults() {
+    var el = document.getElementById('results');
+    if (el) el.innerHTML = resultsHTML();
+    var c = document.getElementById('result-count');
+    if (c) { var n = filtered().length; c.textContent = n === 1 ? t('oneUnit') : t('units', { n: num(n) }); }
+  }
+
+  /* ---------------- events ---------------- */
+
+  app.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.dataset.act, val = el.dataset.val;
+    if (act === 'lang') { S.lang = val; render(); }
+    else if (act === 'primary') { S.primary = val; S.special = false; S.limit = 30; keepSizeValid(); render(); }
+    else if (act === 'special') { S.special = !S.special; S.primary = 'all'; S.limit = 30; keepSizeValid(); render(); }
+    else if (act === 'floor') { S.floor = val; S.limit = 30; keepSizeValid(); render(); }
+    else if (act === 'more') { S.limit += 30; refreshResults(); }
+    else if (act === 'open') { S.code = val; S.view = 'unit'; render(); window.scrollTo(0, 0); }
+    else if (act === 'back') { S.view = 'list'; render(); window.scrollTo(0, 0); }
+    else if (act === 'download') { downloadOffer(); }
+    else if (act === 'sheet') { if (!DATA.verified) return; S.view = 'sheet'; render(); window.scrollTo(0, 0); waitImages().then(function () { setTimeout(function () { window.print(); }, 120); }); }
+    else if (act === 'sheet-view') { if (!DATA.verified) return; S.view = 'sheet'; render(); window.scrollTo(0, 0); }
+    else if (act === 'sheet-back') { S.view = 'unit'; render(); window.scrollTo(0, 0); }
+    else if (act === 'print') { if (!DATA.verified) return; waitImages().then(function () { window.print(); }); }
+    else if (act === 'reload') { load().then(render); }
+  });
+
+  app.addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'q') { S.q = e.target.value; S.limit = 30; refreshResults(); }
+  });
+
+  app.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'size') { S.size = e.target.value; S.limit = 30; render(); }
+  });
+
+  window.addEventListener('resize', function () { if (S.view === 'sheet') fitSheet(); });
+
+  /* deep link: #unit=RG-C-GR40-S41&lang=ar&sheet=1 */
+  function fromHash() {
+    var h = location.hash.replace(/^#/, '');
+    if (!h) return;
+    var q = {};
+    h.split('&').forEach(function (p) { var kv = p.split('='); if (kv[0]) q[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || ''); });
+    if (q.lang === 'ar' || q.lang === 'en') S.lang = q.lang;
+    if (q.unit) { S.code = q.unit.toUpperCase(); S.view = (q.print || q.sheet) ? 'sheet' : 'unit'; }
+  }
+
+  fromHash();
+  render();
+  load().then(function () {
+    if (S.code && !unit()) { S.code = null; S.view = 'list'; }
+    render();
+    if (S.view === 'sheet' && DATA.verified && /print=1/.test(location.hash)) {
+      waitImages().then(function () { setTimeout(function () { window.print(); }, 200); });
+    }
+  });
+})();

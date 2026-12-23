@@ -6,6 +6,10 @@
 
   var SHEET_ID = '17Gez5TR6kgxtPjy6yJATixu3nQh1i4jXIB3LTvCvgbo';
   var TAB = 'Sage December';
+  /* The tab is read through its own gid rather than by name: gviz by sheet name respects a
+     filter applied inside the tab and can answer with a handful of rows, which once made the
+     page show 7 units out of 244. The export endpoint by gid returns the tab as it is. */
+  var GID = '1524107232';
   var SNAP = window.SAGE_SNAPSHOT || { rows: [], asOf: null };
 
   /* Plan rule, taken from the sheet's own column headers:
@@ -262,26 +266,83 @@
     });
   }
 
-  /* The live read is trusted only when the sheet answers with the Sage December columns.
+  /* The live read is trusted only when the tab answers with the Sage December columns.
      A read that parses and has the expected columns but lists no available unit is a real
      empty result (everything sold or reserved) and must not be replaced by the snapshot. */
   var REQUIRED_COLS = ['unit code', 'gsa area', 'total price 12 years'];
-  function looksLikeSageSheet(table) {
-    var labels = (table.cols || []).map(function (c) { return String(c.label || '').trim().toLowerCase(); });
-    if (!labels.length || labels[0].indexOf('status') !== 0) return false;
-    return REQUIRED_COLS.every(function (need) { return labels.indexOf(need) !== -1; });
+
+  /* quoted fields, commas and line breaks inside values */
+  function parseCSV(text) {
+    var rows = [], row = [], field = '', inQuotes = false, i = 0, ch;
+    while (i < text.length) {
+      ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+          inQuotes = false; i++; continue;
+        }
+        field += ch; i++; continue;
+      }
+      if (ch === '"') { inQuotes = true; i++; continue; }
+      if (ch === ',') { row.push(field); field = ''; i++; continue; }
+      if (ch === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }
+      if (ch === '\r') { i++; continue; }
+      field += ch; i++;
+    }
+    if (field.length || row.length) { row.push(field); rows.push(row); }
+    return rows;
+  }
+
+  function num2(v) {
+    if (v === null || v === undefined) return null;
+    var s = String(v).replace(/[\s,]/g, '').replace(/\u00a0/g, '');
+    if (s === '' || s === '-') return null;
+    var n = Number(s);
+    return isNaN(n) ? null : n;
+  }
+
+  function unitsFromCSV(text) {
+    var rows = parseCSV(text);
+    if (!rows.length) throw new Error('empty answer');
+    var head = -1, i, j;
+    for (i = 0; i < Math.min(rows.length, 10); i++) {
+      var low = rows[i].map(function (c) { return String(c || '').trim().toLowerCase(); });
+      if (low.indexOf('unit code') !== -1) { head = i; break; }
+    }
+    if (head === -1) throw new Error('unexpected sheet layout');
+    var labels = rows[head].map(function (c) { return String(c || '').trim().toLowerCase(); });
+    if (labels[0].indexOf('status') !== 0) throw new Error('no status column');
+    var missing = REQUIRED_COLS.filter(function (need) { return labels.indexOf(need) === -1; });
+    if (missing.length) throw new Error('missing columns: ' + missing.join(', '));
+    var idx = {};
+    Object.keys(LABELS).forEach(function (k) {
+      var at = labels.indexOf(LABELS[k]);
+      if (at !== -1) idx[k] = at;
+    });
+    var out = [];
+    for (j = head + 1; j < rows.length; j++) {
+      var cells = rows[j];
+      if (!cells || !cells.length) continue;
+      if (String(cells[0] || '').trim().toLowerCase() !== 'available') continue;
+      var u = toUnit(function (k) {
+        var at = idx[k];
+        if (at === undefined) return null;
+        var v = cells[at];
+        if (k === 'code' || k === 'area' || k === 'type' || k === 'building' || k === 'floor' || k === 'unitNo') return v;
+        return num2(v);
+      });
+      if (u) out.push(u);
+    }
+    return out;
   }
 
   function load() {
-    var url = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:json&sheet=' + encodeURIComponent(TAB) + '&t=' + Date.now();
+    var url = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/export?format=csv&gid=' + GID + '&t=' + Date.now();
     return fetch(url, { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(function (txt) {
-        var j;
-        try { j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch (e) { throw new Error('unreadable answer'); }
-        var table = j.table || {};
-        if (!looksLikeSageSheet(table)) throw new Error('unexpected sheet layout');
-        var units = mapGviz(table);
+        if (/^\s*</.test(txt)) throw new Error('the sheet answered with a web page');
+        var units = unitsFromCSV(txt);
         DATA = { units: sortUnits(units), live: true, at: new Date(), verified: true, loaded: true, empty: units.length === 0, reason: null };
       })
       .catch(function (err) {

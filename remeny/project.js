@@ -1,0 +1,19 @@
+window.PROJECT = {
+  key: 'remeny',
+  name: 'Remeny',
+  fullName: 'Remeny Gloria Inn Hotel Residence',
+  sub: 'MU23 · Mixed use',
+  sheetId: '17Gez5TR6kgxtPjy6yJATixu3nQh1i4jXIB3LTvCvgbo',
+  tab: 'REMENY.',
+  primary: 'type',
+  primaryLabel: 'Type',
+  primaryOrder: ['Commercial', 'Hotel Apartment'],
+  special: null,
+  floorOrder: ['Ground floor', 'seventh floor'],
+  floorPlans: {
+    'Ground floor': 'assets/plans/ground.jpg',
+    'seventh floor': 'assets/plans/seventh.jpg'
+  },
+  exampleCode: 'RG-C-GR40-S41',
+  filePrefix: 'Remeny'
+};
