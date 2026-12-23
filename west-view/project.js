@@ -4,6 +4,7 @@ window.PROJECT = {
   fullName: 'West View Business Complex',
   sub: 'Downtown · Mixed use',
   sheetId: '17Gez5TR6kgxtPjy6yJATixu3nQh1i4jXIB3LTvCvgbo',
+  gid: '1393363643',
   tab: 'west view live sheet',
   primary: 'activity',
   primaryLabel: 'Activity',

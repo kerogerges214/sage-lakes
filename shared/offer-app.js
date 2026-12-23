@@ -10,6 +10,10 @@
   var SNAP = window.PROJECT_SNAPSHOT || { cols: [], rows: [] };
   var SHEET_ID = P.sheetId;
   var TAB = P.tab;
+  /* The tab is read through its own gid, not by name: gviz by sheet name answers with a
+     filtered subset of the tab (it once returned 9 rows out of 244), so the page showed a
+     fraction of the stock. The CSV export endpoint by gid returns the tab as it is. */
+  var GID = P.gid;
 
   /* column labels (lower case) -> unit fields */
   var ALIASES = {
@@ -112,6 +116,18 @@
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function dstr(d) { try { return d.toLocaleDateString(S.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return d.toDateString(); } }
   function tstr(d) { try { return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+  function num2(v) {
+    if (v === null || v === undefined) return null;
+    var s = String(v).replace(/[\s,\u00a0]/g, '');
+    if (s === '' || s === '-') return null;
+    var n = Number(s);
+    if (isNaN(n)) {
+      s = s.replace(/[^0-9.\-]/g, '');
+      if (s === '' || s === '-' || s === '.') return null;
+      n = Number(s);
+    }
+    return isNaN(n) ? null : n;
+  }
   function normCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
   function isShare(u) { return /share/i.test(String(u.share || '')) || / A$/i.test(String(u.code || '')); }
 
@@ -142,13 +158,64 @@
     });
     if (!u.code) return null;
     ['gsa', 'garden', 'pm2', 'outdoor', 'price', 'maintenance'].forEach(function (k) {
-      u[k] = (u[k] === null || u[k] === '' || isNaN(Number(u[k]))) ? null : Number(u[k]);
+      u[k] = num2(u[k]);
     });
     u.code = String(u.code).trim();
     u.floor = u.floor === null ? '' : String(u.floor).trim();
     u.type = u.type === null ? '' : String(u.type).trim();
     u.activity = u.activity === null ? '' : String(u.activity).trim();
     return u;
+  }
+
+  /* ---------------- csv (the live read) ---------------- */
+
+  function parseCSV(text) {
+    var rows = [], row = [], field = '', inQuotes = false, i = 0, ch;
+    while (i < text.length) {
+      ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+          inQuotes = false; i++; continue;
+        }
+        field += ch; i++; continue;
+      }
+      if (ch === '"') { inQuotes = true; i++; continue; }
+      if (ch === ',') { row.push(field); field = ''; i++; continue; }
+      if (ch === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }
+      if (ch === '\r') { i++; continue; }
+      field += ch; i++;
+    }
+    if (field.length || row.length) { row.push(field); rows.push(row); }
+    return rows;
+  }
+
+  /* The tab has a title block above the header, so the header row is found rather than
+     assumed, and every column is checked before a single price is read. */
+  function unitsFromCSV(text) {
+    var rows = parseCSV(text);
+    if (!rows.length) throw new Error('empty answer');
+    var head = -1, i;
+    for (i = 0; i < Math.min(rows.length, 10); i++) {
+      var low = rows[i].map(function (c) { return String(c || '').trim().toLowerCase(); });
+      if (low.indexOf('unit code') !== -1) { head = i; break; }
+    }
+    if (head === -1) throw new Error('unexpected sheet layout');
+    var cols = rows[head];
+    if (!looksLikeSheet(cols)) throw new Error('unexpected sheet layout');
+    var idx = buildIndex(cols);
+    if (idx.status === -1) throw new Error('no status column');
+    if (idx.code === -1) throw new Error('no unit code column');
+    var out = [];
+    for (var j = head + 1; j < rows.length; j++) {
+      var cells = rows[j];
+      if (!cells || !cells.length) continue;
+      var status = String(cells[idx.status] === undefined ? '' : cells[idx.status]).trim().toLowerCase();
+      if (status !== 'available') continue;
+      var u = toUnit(cells, idx);
+      if (u) out.push(u);
+    }
+    return out;
   }
 
   function rowsToUnits(cols, rows) {
@@ -179,17 +246,12 @@
   }
 
   function load() {
-    var url = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:json&sheet=' + encodeURIComponent(TAB) + '&t=' + Date.now();
+    var url = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/export?format=csv&gid=' + GID + '&t=' + Date.now();
     return fetch(url, { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(function (txt) {
-        var j;
-        try { j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch (e) { throw new Error('unreadable answer'); }
-        var table = j.table || {};
-        var cols = (table.cols || []).map(function (c) { return c.label || ''; });
-        if (!looksLikeSheet(cols)) throw new Error('unexpected sheet layout');
-        var rows = (table.rows || []).map(function (r) { return (r.c || []).map(function (c) { return c ? c.v : null; }); });
-        var units = rowsToUnits(cols, rows);
+        if (/^\s*</.test(txt)) throw new Error('the sheet answered with a web page');
+        var units = unitsFromCSV(txt);
         DATA = { units: sortUnits(units), live: true, at: new Date(), verified: true, loaded: true, empty: units.length === 0, reason: null };
       })
       .catch(function (err) {

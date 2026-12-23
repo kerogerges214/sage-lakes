@@ -4,6 +4,7 @@ window.PROJECT = {
   fullName: 'Remeny Gloria Inn Hotel Residence',
   sub: 'MU23 · Mixed use',
   sheetId: '17Gez5TR6kgxtPjy6yJATixu3nQh1i4jXIB3LTvCvgbo',
+  gid: '758552553',
   tab: 'REMENY.',
   primary: 'type',
   primaryLabel: 'Type',
