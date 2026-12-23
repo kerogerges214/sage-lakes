@@ -47,9 +47,11 @@
     en: {
       eyebrow: 'Squares Developments',
       h1: 'Availability & payment plans',
-      lead: 'Live from the Sage December availability sheet. Pick an area, then a type.',
-      step1: 'Area', step2: 'Type',
-      allAreas: 'All areas', allTypes: 'All types',
+      lead: 'Live from the Sage December availability sheet. Search a code, or filter by view, type or area.',
+      step1: 'View', step2: 'Type', step3: 'Area (m²)', step0: 'Search by code',
+      allAreas: 'All views', allTypes: 'All types', allSizes: 'All areas',
+      sizeOption: '{a} m²',
+      view: 'View',
       searchPh: 'Search unit code — e.g. L10-C13',
       units: '{n} units',
       oneUnit: '1 unit',
@@ -64,11 +66,16 @@
       totalPrice: 'Total price', downPayment: 'Down payment',
       remaining: 'Remaining', quarterly: 'Quarterly installment',
       quarters: '{n} installments',
-      exportPdf: 'Export PDF', viewSheet: 'Client sheet', printSave: 'Print / Save PDF',
+      exportPdf: 'Download PDF', viewSheet: 'Client sheet', printSave: 'Print',
+      preparing: 'Preparing PDF…', pdfSaved: 'Saved {f}', pdfFail: 'Could not build the PDF here. Use Print instead.',
       back: 'Back', retry: 'Refresh',
-      live: 'Live from the availability sheet', offline: 'Offline copy — sheet data from {d}',
+      live: 'Live from the availability sheet', offline: 'Historical copy — sheet data from {d}',
+      historical: 'HISTORICAL',
+      notVerified: 'Not verified against the live sheet. Offers and PDFs stay locked until the sheet reads again.',
+      noStock: 'The live sheet shows no available units right now.',
+      exportLocked: 'Export is locked while the sheet cannot be read, so a historical copy cannot go out as an offer. Tap Refresh.',
       checked: 'checked {t}',
-      sheetTitle: 'Payment Request', sheetPrepared: 'Prepared {d}',
+      sheetTitle: 'Payment Request', sheetPrepared: 'Prepared {d}', priceAsOf: 'Prices read {d} at {t}',
       unitDetails: 'Unit details', planDetails: 'Payment plan',
       installments: 'Installments', term: 'Term', yearsWord: 'years',
       note: 'All amounts in Egyptian Pounds (EGP). Prices are read from the live availability sheet and are subject to unit availability and management approval. Quarterly installments are rounded to the nearest pound.',
@@ -86,9 +93,11 @@
     ar: {
       eyebrow: 'سكويرز للتطوير العقاري',
       h1: 'الوحدات المتاحة وخطط السداد',
-      lead: 'مباشر من شيت توافر ديسمبر. اختر المنطقة ثم النوع.',
-      step1: 'المنطقة', step2: 'نوع الوحدة',
-      allAreas: 'كل المناطق', allTypes: 'كل الأنواع',
+      lead: 'مباشر من شيت توافر ديسمبر. ابحث بالكود أو فلتر بالإطلالة أو النوع أو المساحة.',
+      step1: 'الإطلالة', step2: 'نوع الوحدة', step3: 'المساحة (م²)', step0: 'البحث بالكود',
+      allAreas: 'كل الإطلالات', allTypes: 'كل الأنواع', allSizes: 'كل المساحات',
+      sizeOption: '{a} م²',
+      view: 'الإطلالة',
       searchPh: 'ابحث بكود الوحدة — مثال L10-C13',
       units: '{n} وحدة',
       oneUnit: 'وحدة واحدة',
@@ -103,11 +112,16 @@
       totalPrice: 'إجمالي السعر', downPayment: 'الدفعة المقدمة',
       remaining: 'المتبقي', quarterly: 'القسط الربع سنوي',
       quarters: '{n} قسط',
-      exportPdf: 'تصدير PDF', viewSheet: 'ورقة العميل', printSave: 'طباعة / حفظ PDF',
+      exportPdf: 'تحميل PDF', viewSheet: 'ورقة العميل', printSave: 'طباعة',
+      preparing: 'جاري تجهيز الـ PDF…', pdfSaved: 'تم حفظ {f}', pdfFail: 'تعذر تجهيز الـ PDF. استخدم طباعة.',
       back: 'رجوع', retry: 'تحديث',
-      live: 'مباشر من شيت التوافر', offline: 'نسخة محفوظة — بيانات الشيت بتاريخ {d}',
+      live: 'مباشر من شيت التوافر', offline: 'نسخة تاريخية — بيانات الشيت بتاريخ {d}',
+      historical: 'تاريخية',
+      notVerified: 'غير متحقق منها على الشيت المباشر. تصدير الأوفرات وملفات PDF مقفول لحد ما الشيت يقرأ تاني.',
+      noStock: 'الشيت المباشر مالوش وحدات متاحة دلوقتي.',
+      exportLocked: 'التصدير مقفول طالما الشيت مش مقروء، عشان النسخة التاريخية متطلعش أوفر. اضغط تحديث.',
       checked: 'آخر تحديث {t}',
-      sheetTitle: 'طلب سداد', sheetPrepared: 'بتاريخ {d}',
+      sheetTitle: 'طلب سداد', sheetPrepared: 'بتاريخ {d}', priceAsOf: 'الأسعار مقروءة {d} الساعة {t}',
       unitDetails: 'تفاصيل الوحدة', planDetails: 'خطة السداد',
       installments: 'عدد الأقساط', term: 'المدة', yearsWord: 'سنة',
       note: 'جميع المبالغ بالجنيه المصري. الأسعار مقروءة من شيت التوافر المباشر وتخضع لتوافر الوحدة وموافقة الإدارة. يتم تقريب الأقساط الربع سنوية إلى أقرب جنيه.',
@@ -125,12 +139,14 @@
   };
 
   var AREA_AR = { 'Lake View': 'إطلالة على البحيرة', 'Park View': 'إطلالة على الحديقة', 'TH- Lake View': 'تاون هاوس — إطلالة على البحيرة' };
-  var TYPE_AR = { 'Villa': 'فيلا', '1 Bedroom': 'غرفة واحدة', '2 Bedrooms': 'غرفتان', '3 Bedrooms': '3 غرف', '4 Bedrooms': '4 غرف', 'Duplex': 'دوبلكس', 'Duplex Ground': 'دوبلكس أرضي', 'Duplex Roof': 'دوبلكس روف' };
+  var TYPE_AR = { 'Villa': 'فيلا', '1 Bedroom': 'غرفة واحدة', '2 Bedrooms': 'غرفتان', '3 Bedrooms': '3 غرف', '4 Bedrooms': '4 غرف', 'Duplex': 'دوبلكس', 'Duplex Ground': 'دوبلكس أرضي', 'Duplex Roof': 'دوبلكس روف', 'Duplexes': 'دوبلكس' };
+  /* the three duplex types are shown as one filter entry */
+  var DUPLEX = 'Duplexes';
   var FLOOR_AR = { 'Ground': 'الأرضي', 'First': 'الأول', 'Second': 'الثاني', 'Third': 'الثالث', 'Fourth': 'الرابع', 'Fifth': 'الخامس', 'Sixth': 'السادس', 'Seventh': 'السابع', 'Eighth': 'الثامن' };
   var FLOOR_ORDER = { 'Ground': 0, '0': 0, 'First': 1, 'Second': 2, 'Third': 3, 'Fourth': 4, 'Fifth': 5, 'Sixth': 6, 'Seventh': 7, 'Eighth': 8 };
 
-  var S = { lang: 'en', area: 'all', type: 'all', q: '', code: null, plan: '12', view: 'list', limit: 30 };
-  var DATA = { units: [], live: false, at: null };
+  var S = { lang: 'en', area: 'all', type: 'all', size: 'all', q: '', code: null, plan: '12', view: 'list', limit: 30 };
+  var DATA = { units: [], live: false, at: null, verified: false, loaded: false, empty: false, reason: null };
 
   var app = document.getElementById('app');
   var sheetWrap = document.getElementById('print-sheet');
@@ -246,18 +262,34 @@
     });
   }
 
+  /* The live read is trusted only when the sheet answers with the Sage December columns.
+     A read that parses and has the expected columns but lists no available unit is a real
+     empty result (everything sold or reserved) and must not be replaced by the snapshot. */
+  var REQUIRED_COLS = ['unit code', 'gsa area', 'total price 12 years'];
+  function looksLikeSageSheet(table) {
+    var labels = (table.cols || []).map(function (c) { return String(c.label || '').trim().toLowerCase(); });
+    if (!labels.length || labels[0].indexOf('status') !== 0) return false;
+    return REQUIRED_COLS.every(function (need) { return labels.indexOf(need) !== -1; });
+  }
+
   function load() {
     var url = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:json&sheet=' + encodeURIComponent(TAB) + '&t=' + Date.now();
     return fetch(url, { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(function (txt) {
-        var j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
-        var units = mapGviz(j.table || {});
-        if (!units.length) throw new Error('empty');
-        DATA = { units: sortUnits(units), live: true, at: new Date() };
+        var j;
+        try { j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch (e) { throw new Error('unreadable answer'); }
+        var table = j.table || {};
+        if (!looksLikeSageSheet(table)) throw new Error('unexpected sheet layout');
+        var units = mapGviz(table);
+        DATA = { units: sortUnits(units), live: true, at: new Date(), verified: true, loaded: true, empty: units.length === 0, reason: null };
       })
-      .catch(function () {
-        DATA = { units: sortUnits(mapSnapshot(SNAP)), live: false, at: SNAP.asOf ? new Date(SNAP.asOf) : null };
+      .catch(function (err) {
+        DATA = {
+          units: sortUnits(mapSnapshot(SNAP)), live: false,
+          at: SNAP.asOf ? new Date(SNAP.asOf) : null,
+          verified: false, loaded: true, empty: false, reason: String((err && err.message) || err || 'read failed')
+        };
       });
   }
 
@@ -271,21 +303,52 @@
     var seen = {}, out = [];
     DATA.units.forEach(function (u) {
       if (area !== 'all' && u.area !== area) return;
-      if (!seen[u.type]) seen[u.type] = 0;
-      seen[u.type]++;
+      var k = isDuplex(u.type) ? DUPLEX : u.type;
+      if (!seen[k]) seen[k] = 0;
+      seen[k]++;
     });
     Object.keys(seen).forEach(function (k) { out.push([k, seen[k]]); });
-    var typeOrder = { '1 Bedroom': 0, '2 Bedrooms': 1, '3 Bedrooms': 2, '4 Bedrooms': 3, 'Duplex': 4, 'Duplex Ground': 5, 'Duplex Roof': 6, 'Villa': 7 };
+    var typeOrder = { '1 Bedroom': 0, '2 Bedrooms': 1, '3 Bedrooms': 2, '4 Bedrooms': 3, 'Duplexes': 4, 'Villa': 7 };
     return out.sort(function (a, b) { return (typeOrder[a[0]] === undefined ? 9 : typeOrder[a[0]]) - (typeOrder[b[0]] === undefined ? 9 : typeOrder[b[0]]); });
   }
+  /* distinct unit areas in m² under the current view and type, smallest first */
+  function sizesIn(area, type) {
+    if (area === undefined) area = S.area;
+    if (type === undefined) type = S.type;
+    var seen = {}, out = [];
+    DATA.units.forEach(function (u) {
+      if (area !== 'all' && u.area !== area) return;
+      if (!matchesType(u, type)) return;
+      if (u.gsa === null || u.gsa === undefined || isNaN(u.gsa)) return;
+      if (!seen[u.gsa]) seen[u.gsa] = 0;
+      seen[u.gsa]++;
+    });
+    Object.keys(seen).forEach(function (k) { out.push([Number(k), seen[k]]); });
+    return out.sort(function (a, b) { return a[0] - b[0]; });
+  }
+  function isDuplex(type) { return /^duplex/i.test(String(type || '')); }
+  function normCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function matchesType(u, type) {
+    if (!type || type === 'all') return true;
+    if (type === DUPLEX) return isDuplex(u.type);
+    return u.type === type;
+  }
   function filtered() {
-    var q = S.q.trim().toLowerCase();
+    var qc = normCode(S.q);
+    /* a code search looks through every available unit, so a client's code is never
+       hidden by a view or type filter that happens to be selected */
+    if (qc) return DATA.units.filter(function (u) { return normCode(u.code).indexOf(qc) !== -1; });
     return DATA.units.filter(function (u) {
       if (S.area !== 'all' && u.area !== S.area) return false;
-      if (S.type !== 'all' && u.type !== S.type) return false;
-      if (q && u.code.toLowerCase().indexOf(q) === -1) return false;
+      if (!matchesType(u, S.type)) return false;
+      if (S.size !== 'all' && Number(u.gsa) !== Number(S.size)) return false;
       return true;
     });
+  }
+  function keepSizeValid() {
+    if (S.size === 'all') return;
+    var ok = sizesIn().some(function (p) { return String(p[0]) === String(S.size); });
+    if (!ok) S.size = 'all';
   }
 
   function planMath(u, plan) {
@@ -330,7 +393,12 @@
       '<h1>' + esc(t('h1')) + '</h1>' +
       '<p>' + esc(t('lead')) + '</p></div>';
 
-    html += '<div class="section"><div class="section-head"><span class="step">01</span><h2>' + esc(t('step1')) + '</h2></div><div class="chips" id="area-chips">';
+    html += histBannerHTML();
+    html += '<div class="section"><div class="section-head"><span class="step">01</span><h2>' + esc(t('step0')) + '</h2></div>' +
+      '<div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
+      '<input id="q" type="search" inputmode="search" autocomplete="off" placeholder="' + esc(t('searchPh')) + '" value="' + esc(S.q) + '"></div></div>';
+
+    html += '<div class="section"><div class="section-head"><span class="step">02</span><h2>' + esc(t('step1')) + '</h2></div><div class="chips" id="area-chips">';
     html += '<button type="button" class="chip' + (S.area === 'all' ? ' on' : '') + '" data-act="area" data-val="all">' + esc(t('allAreas')) + '<span class="n">' + num(DATA.units.length) + '</span></button>';
     as.forEach(function (a) {
       var c = DATA.units.filter(function (u) { return u.area === a; }).length;
@@ -338,17 +406,21 @@
     });
     html += '</div></div>';
 
-    html += '<div class="section"><div class="section-head"><span class="step">02</span><h2>' + esc(t('step2')) + '</h2></div><div class="chips" id="type-chips">';
+    html += '<div class="section"><div class="section-head"><span class="step">03</span><h2>' + esc(t('step2')) + '</h2></div><div class="chips" id="type-chips">';
     html += '<button type="button" class="chip gold' + (S.type === 'all' ? ' on' : '') + '" data-act="type" data-val="all">' + esc(t('allTypes')) + '</button>';
     ts.forEach(function (p) {
       html += '<button type="button" class="chip gold' + (S.type === p[0] ? ' on' : '') + '" data-act="type" data-val="' + esc(p[0]) + '">' + esc(typeLabel(p[0])) + '<span class="n">' + p[1] + '</span></button>';
     });
-    html += '</div>';
-    html += '<div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
-      '<input id="q" type="search" inputmode="search" autocomplete="off" placeholder="' + esc(t('searchPh')) + '" value="' + esc(S.q) + '"></div>';
-    html += '</div>';
+    html += '</div></div>';
+    html += '<div class="section"><div class="section-head"><span class="step">04</span><h2>' + esc(t('step3')) + '</h2></div>' +
+      '<div class="sizes"><select id="size" aria-label="' + esc(t('step3')) + '">' +
+      '<option value="all"' + (S.size === 'all' ? ' selected' : '') + '>' + esc(t('allSizes')) + ' · ' + num(sizesIn().reduce(function (a, p) { return a + p[1]; }, 0)) + '</option>' +
+      sizesIn().map(function (p) {
+        return '<option value="' + esc(p[0]) + '"' + (String(S.size) === String(p[0]) ? ' selected' : '') + '>' + esc(t('sizeOption', { a: num(p[0]) })) + ' · ' + p[1] + '</option>';
+      }).join('') +
+      '</select></div></div>';
 
-    html += '<div class="section"><div class="section-head"><h2 style="font-size:15px">' + (n === 1 ? esc(t('oneUnit')) : esc(t('units', { n: num(n) }))) + '</h2></div><div class="list" id="results">' + resultsHTML() + '</div></div>';
+    html += '<div class="section"><div class="section-head"><h2 id="result-count" style="font-size:15px">' + (n === 1 ? esc(t('oneUnit')) : esc(t('units', { n: num(n) }))) + '</h2></div><div class="list" id="results">' + resultsHTML() + '</div></div>';
 
     html += statusHTML();
     html += '</div>';
@@ -357,7 +429,10 @@
 
   function resultsHTML() {
     var all = filtered();
-    if (!all.length) return '<div class="empty">' + esc(t('empty')) + '</div>';
+    if (!all.length) {
+      if (DATA.live && DATA.empty) return '<div class="empty">' + esc(t('noStock')) + '</div>';
+      return '<div class="empty">' + esc(t('empty')) + '</div>';
+    }
     var list = all.slice(0, S.limit);
     var more = all.length > list.length
       ? '<button type="button" class="btn btn-ghost" data-act="more">' + esc(t('showMore', { n: num(all.length - list.length) })) + '</button>'
@@ -381,6 +456,7 @@
     var plan = planById(S.plan);
     var html = headerHTML();
     html += '<div class="wrap">';
+    html += histBannerHTML();
     html += '<button type="button" class="back" data-act="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>' + esc(t('back')) + '</button>';
     html += '<div class="detail-head"><div class="code">' + esc(u.code) + '</div><div class="sub">' + esc(typeLabel(u.type)) + ' · ' + esc(areaLabel(u.area)) + '</div></div>';
     html += '<div class="facts">' +
@@ -408,10 +484,16 @@
         '</div></button>';
     });
     html += '</div></div>';
+    var locked = !DATA.verified;
+    var dis = locked ? ' disabled aria-disabled="true"' : '';
     html += '<div class="actions">' +
-      '<button type="button" class="btn btn-primary" data-act="sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>' + esc(t('exportPdf')) + '</button>' +
-      '<button type="button" class="btn btn-ghost" data-act="sheet-view">' + esc(t('viewSheet')) + '</button>' +
-      '</div>';
+      '<button type="button" class="btn btn-primary" data-act="download"' + dis + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 12v6"/><path d="M9 15l3 3 3-3"/></svg>' + esc(t('exportPdf')) + '</button>' +
+      '<div class="actions-row">' +
+      '<button type="button" class="btn btn-ghost" data-act="sheet"' + dis + '>' + esc(t('printSave')) + '</button>' +
+      '<button type="button" class="btn btn-ghost" data-act="sheet-view"' + dis + '>' + esc(t('viewSheet')) + '</button>' +
+      '</div>' +
+      '</div>' +
+      (locked ? '<div class="lock-note">' + esc(t('exportLocked')) + '</div>' : '');
     html += statusHTML();
     html += '</div>';
     return html;
@@ -419,22 +501,36 @@
 
   function fact(k, v) { return '<div class="fact"><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div></div>'; }
 
+  /* shown above everything while the page is running on the bundled snapshot */
+  function histBannerHTML() {
+    if (DATA.verified || !DATA.loaded) return '';
+    return '<div class="hist-banner"><b>' + esc(t('historical')) + '</b><span>' + esc(t('notVerified')) + '</span></div>';
+  }
+
   function statusHTML() {
     var when = DATA.at ? tstr(DATA.at) : '';
     var day = DATA.at ? dstr(DATA.at) : '';
     var label = DATA.live ? (t('live') + ' · ' + t('checked', { t: when })) : t('offline', { d: day });
-    return '<div class="status"><span class="dot' + (DATA.live ? '' : ' off') + '"></span><span>' + esc(label) + '</span>' +
-      '<button type="button" data-act="reload" style="margin-inline-start:auto">' + esc(t('retry')) + '</button></div>';
+    var txt = DATA.live ? esc(label) : esc(label) + ' · <b class="histb">' + esc(t('historical')) + '</b>';
+    var note = DATA.live ? '' : '<div class="hist-note">' + esc(t('notVerified')) + '</div>';
+    return '<div class="status' + (DATA.live ? '' : ' hist') + '"><span class="dot' + (DATA.live ? '' : ' off') + '"></span><span>' + txt + '</span>' +
+      '<button type="button" data-act="reload" style="margin-inline-start:auto">' + esc(t('retry')) + '</button></div>' + note;
   }
 
   /* ---------------- offer document (print / PDF) ---------------- */
+
+  /* the date and time the prices on this page were read from the sheet */
+  function priceStamp() {
+    if (!DATA.at) return '';
+    return t('priceAsOf', { d: dstr(DATA.at), t: tstr(DATA.at) });
+  }
 
   function paymentPageHTML(u) {
     var now = new Date();
     var plan = planById(S.plan);
     var m = planMath(u, plan) || { total: 0, dp: 0, quarterly: 0, quarters: 0, m2: 0, dpPct: 0, years: plan.years };
     var rows = [
-      [t('unitCode'), esc(u.code), t('area'), esc(areaLabel(u.area))],
+      [t('unitCode'), esc(u.code), t('view'), esc(areaLabel(u.area))],
       [t('type'), esc(typeLabel(u.type)), t('building'), esc(u.building)],
       [t('floor'), esc(floorLabel(u.floor)), t('unitNo'), esc(u.unitNo || '—')],
       [t('gsa'), u.gsa ? '<span dir="ltr">' + num(u.gsa) + ' m²</span>' : '—', t('gardenShort'), u.garden ? '<span dir="ltr">' + num(u.garden) + ' m²</span>' : '—']
@@ -443,7 +539,7 @@
     h += '<div class="cover-top"><img src="assets/logo-burgundy.png" alt="Sage Lakes Residence">' +
       '<div class="cover-brand"><div class="p1">' + esc(t('eyebrow')) + '</div><div class="p2">Sage Lakes Residence</div></div></div>';
     h += '<div class="cover-title">' + esc(t('sheetTitle')) + '</div>';
-    h += '<div class="cover-sub">' + esc(t('sheetPrepared', { d: dstr(now) })) + ' · ' + esc(t(DATA.live ? 'asOf' : 'offline', { d: DATA.at ? dstr(DATA.at) : dstr(now) })) + '</div>';
+    h += '<div class="cover-sub">' + esc(t('sheetPrepared', { d: dstr(now) })) + ' · ' + esc(t(DATA.live ? 'priceAsOf' : 'offline', { d: DATA.at ? dstr(DATA.at) : dstr(now), t: tstr(DATA.at || now) })) + '</div>';
 
     h += '<div class="sum-strip">';
     h += '<div class="sum hi"><div class="k">' + esc(t('totalPrice')) + ' · ' + plan.years + ' ' + esc(t('yearsWord')) + '</div><div class="v">' + num(m.total) + '</div><div class="c">' + esc(t('egp')) + '</div></div>';
@@ -474,7 +570,7 @@
           return '<td class="' + (p.id === plan.id ? 'on' : '') + '">' + (x ? esc(rd[1](x)) : '—') + '</td>';
         }).join('') + '</tr>';
     });
-    h += '</tbody></table><div class="cover-note">' + esc(t('note')) + '</div></div></div>';
+    h += '</tbody></table><div class="cover-note">' + esc((priceStamp() ? priceStamp() + ' · ' : '') + t('note')) + '</div></div></div>';
 
     h += '<div class="accept"><div class="af"><div class="f"></div><div class="lab">' + esc(t('clientName')) + '</div></div>' +
       '<div class="af"><div class="f"></div><div class="lab">' + esc(t('signature')) + '</div></div>' +
@@ -499,7 +595,8 @@
     var h = '<section class="pg pg-unit' + (solo ? ' solo' : '') + '">';
     h += '<div class="unit-head"><div class="unit-head-l"><div class="eyebrow">' + esc(t('eyebrow')) + '</div>' +
       '<div class="unit-title">' + esc(t('unitPage')) + ' · <span class="mono">' + esc(u.code) + '</span></div></div>' +
-      '<div class="unit-head-r">' + esc(typeLabel(u.type)) + ' · ' + esc(areaLabel(u.area)) + ' · ' + esc(fll(u)) + '</div></div>';
+      '<div class="unit-head-r">' + esc(typeLabel(u.type)) + ' · ' + esc(areaLabel(u.area)) + ' · ' + esc(fll(u)) +
+      (priceStamp() ? '<div class="stamp">' + esc(priceStamp()) + '</div>' : '') + '</div></div>';
     h += '<div class="unit-body' + (solo ? ' solo' : '') + '">';
     h += '<div class="map-col"><div class="map-frame"><img src="assets/print/master-plan.jpg" alt="">' +
       (pin ? '<svg class="pin" viewBox="0 0 24 32" style="left:' + (pin[0] * 100).toFixed(2) + '%;top:' + (pin[1] * 100).toFixed(2) + '%">' +
@@ -550,6 +647,7 @@
   }
 
   function showSheet() {
+    if (!DATA.verified) return; /* a historical copy never becomes a client offer */
     sheetEl.innerHTML = docHTML();
     sheetEl.className = 'doc' + (S.lang === 'ar' ? ' ar' : '');
     sheetEl.setAttribute('dir', S.lang === 'ar' ? 'rtl' : 'ltr');
@@ -574,11 +672,91 @@
     }));
   }
 
+  /* ---------------- PDF download ----------------
+     Builds a real .pdf file in the browser: the eight orientation slides are embedded as
+     their original JPEGs, the cover, unit and payment pages are rendered from the same
+     markup the print view uses. The print dialog stays available as a second route. */
+
+  var PDF_BUSY = false;
+
+  function imageBytes(src) {
+    return fetch(src, { cache: 'force-cache' })
+      .then(function (r) { if (!r.ok) throw new Error('image ' + src); return r.arrayBuffer(); })
+      .then(function (b) { return new Uint8Array(b); });
+  }
+
+  function renderPage(node) {
+    return window.html2canvas(node, {
+      scale: 2.5, backgroundColor: '#ffffff', useCORS: true, logging: false, imageTimeout: 20000
+    }).then(function (canvas) { return canvas.toDataURL('image/jpeg', 0.92); });
+  }
+
+  function buildOfferPdf() {
+    var JsPDF = (window.jspdf || {}).jsPDF;
+    if (!JsPDF || !window.html2canvas) return Promise.reject(new Error('pdf engine not loaded'));
+    var doc = new JsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+    var pages = [].slice.call(sheetEl.querySelectorAll('.pg'));
+    var i = 0;
+    function step() {
+      if (i >= pages.length) return Promise.resolve(doc);
+      var node = pages[i];
+      if (i > 0) doc.addPage('a4', 'landscape');
+      var work;
+      if (node.classList.contains('pg-slide')) {
+        work = imageBytes(node.querySelector('img').src).then(function (bytes) {
+          doc.addImage(bytes, 'JPEG', 0, 0, 297, 210);
+        });
+      } else {
+        work = renderPage(node).then(function (data) { doc.addImage(data, 'JPEG', 0, 0, 297, 210); });
+      }
+      i++;
+      return work.then(step);
+    }
+    return step();
+  }
+
+  function toast(msg, bad) {
+    var el = document.getElementById('toast');
+    if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+    el.textContent = msg;
+    el.className = 'toast on' + (bad ? ' bad' : '');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.className = 'toast'; }, 6000);
+  }
+
+  function downloadOffer() {
+    if (!DATA.verified || PDF_BUSY) return;
+    var u = unit();
+    if (!u) return;
+    PDF_BUSY = true;
+    var back = S.view;
+    S.view = 'sheet';
+    render();
+    var btn = document.querySelector('[data-act="print"]');
+    if (btn) { btn.disabled = true; btn.textContent = t('preparing'); }
+    sheetEl.style.transform = 'none';
+    var fonts = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+    Promise.all([waitImages(), fonts]).then(buildOfferPdf).then(function (doc) {
+      var name = 'Sage-Lakes-' + u.code + '.pdf';
+      doc.save(name);
+      toast(t('pdfSaved', { f: name }));
+    }).catch(function (err) {
+      toast(t('pdfFail'), true);
+      if (window.console) console.error(err);
+    }).then(function () {
+      PDF_BUSY = false;
+      sheetEl.style.transform = '';
+      S.view = back;
+      render();
+    });
+  }
+
   /* ---------------- render ---------------- */
 
   function render() {
     document.documentElement.lang = S.lang;
     document.body.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+    if (DATA.loaded && !DATA.verified && S.view === 'sheet') S.view = S.code && unit() ? 'unit' : 'list';
     if (S.view === 'sheet' && S.code) {
       app.innerHTML = '<div class="wrap offer-toolbar">' +
         '<div style="display:flex;gap:8px;align-items:center">' +
@@ -595,6 +773,11 @@
   function refreshResults() {
     var el = document.getElementById('results');
     if (el) el.innerHTML = resultsHTML();
+    var c = document.getElementById('result-count');
+    if (c) {
+      var n = filtered().length;
+      c.textContent = n === 1 ? t('oneUnit') : t('units', { n: num(n) });
+    }
   }
 
   /* ---------------- events ---------------- */
@@ -604,21 +787,26 @@
     if (!el) return;
     var act = el.dataset.act, val = el.dataset.val;
     if (act === 'lang') { S.lang = val; render(); }
-    else if (act === 'area') { S.area = val; S.limit = 30; if (S.type !== 'all' && !typesIn(val).some(function (p) { return p[0] === S.type; })) S.type = 'all'; render(); }
-    else if (act === 'type') { S.type = val; S.limit = 30; render(); }
+    else if (act === 'area') { S.area = val; S.limit = 30; if (S.type !== 'all' && !typesIn(val).some(function (p) { return p[0] === S.type; })) S.type = 'all'; keepSizeValid(); render(); }
+    else if (act === 'type') { S.type = val; S.limit = 30; keepSizeValid(); render(); }
     else if (act === 'more') { S.limit += 30; refreshResults(); }
     else if (act === 'open') { S.code = val; S.view = 'unit'; render(); window.scrollTo(0, 0); }
     else if (act === 'back') { S.view = 'list'; render(); window.scrollTo(0, 0); }
     else if (act === 'plan') { S.plan = val; render(); }
-    else if (act === 'sheet') { S.view = 'sheet'; render(); window.scrollTo(0, 0); waitImages().then(function () { setTimeout(function () { window.print(); }, 120); }); }
-    else if (act === 'sheet-view') { S.view = 'sheet'; render(); window.scrollTo(0, 0); }
+    else if (act === 'download') { downloadOffer(); }
+    else if (act === 'sheet') { if (!DATA.verified) return; S.view = 'sheet'; render(); window.scrollTo(0, 0); waitImages().then(function () { setTimeout(function () { window.print(); }, 120); }); }
+    else if (act === 'sheet-view') { if (!DATA.verified) return; S.view = 'sheet'; render(); window.scrollTo(0, 0); }
     else if (act === 'sheet-back') { S.view = 'unit'; render(); window.scrollTo(0, 0); }
-    else if (act === 'print') { waitImages().then(function () { window.print(); }); }
+    else if (act === 'print') { if (!DATA.verified) return; waitImages().then(function () { window.print(); }); }
     else if (act === 'reload') { load().then(render); }
   });
 
   app.addEventListener('input', function (e) {
     if (e.target && e.target.id === 'q') { S.q = e.target.value; S.limit = 30; refreshResults(); }
+  });
+
+  app.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'size') { S.size = e.target.value; S.limit = 30; render(); }
   });
 
   window.addEventListener('resize', function () { if (S.view === 'sheet') fitSheet(); });
@@ -641,7 +829,7 @@
   load().then(function () {
     if (S.code && !unit()) { S.code = null; S.view = 'list'; }
     render();
-    if (S.view === 'sheet' && /print=1/.test(location.hash)) {
+    if (S.view === 'sheet' && DATA.verified && /print=1/.test(location.hash)) {
       waitImages().then(function () { setTimeout(function () { window.print(); }, 200); });
     }
   });
