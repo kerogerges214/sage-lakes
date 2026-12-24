@@ -60,6 +60,17 @@
       units: '{n} units',
       oneUnit: '1 unit',
       empty: 'No available units match. Try another type or area.',
+      blocked: 'Blocked',
+      shortNoPrice: 'no price',
+      shortMismatch: 'plans disagree',
+      shortDuplicate: 'duplicate code',
+      whyNoPrice: 'The sheet has no price for one or more of the three plans on this row, so there is nothing to quote.',
+      whyMismatch: 'The three plan totals on this row do not agree with each other for this area. One plan is still priced on the old area, so any offer built from it would carry a wrong price.',
+      whyDuplicate: 'This code appears twice in the sheet with different data. The tool will not choose between them.',
+      whyNotAvailable: 'This unit is in the sheet but it is not marked Available, so there is no price to quote.',
+      blockedTitle: 'No offer for this unit',
+      fixSheet: 'This is a sheet problem, not a tool problem. Fix the row and the unit quotes again on the next refresh.',
+      blockedCount: '{n} cannot be quoted',
       showMore: 'Show {n} more units',
       unitCode: 'Unit code', area: 'Area', type: 'Type', building: 'Building',
       floor: 'Floor', unitNo: 'Unit no.', gsa: 'GSA area', garden: 'Garden / open area',
@@ -106,6 +117,17 @@
       units: '{n} وحدة',
       oneUnit: 'وحدة واحدة',
       empty: 'لا توجد وحدات متاحة مطابقة. جرّب نوعاً أو منطقة أخرى.',
+      blocked: 'مقفولة',
+      shortNoPrice: 'بدون سعر',
+      shortMismatch: 'الخطط مختلفة',
+      shortDuplicate: 'كود مكرر',
+      whyNoPrice: 'الشيت مفيهوش سعر لواحدة أو أكتر من الخطط التلاتة في الصف ده، فمفيش حاجة تتقال للعميل.',
+      whyMismatch: 'إجماليات الخطط التلاتة في الصف ده مش متوافقة مع بعضها على المساحة دي. خطة منهم لسه محسوبة على المساحة القديمة، فأي أوفر منها هيطلع بسعر غلط.',
+      whyDuplicate: 'الكود ده متكرر مرتين في الشيت ببيانات مختلفة، والأداة مش هتختار واحدة منهم.',
+      whyNotAvailable: 'الوحدة دي موجودة في الشيت بس مش متسجلة متاحة، فمفيش سعر يتقال.',
+      blockedTitle: 'مفيش أوفر للوحدة دي',
+      fixSheet: 'المشكلة في الشيت مش في الأداة. صلّح الصف والوحدة هترجع تتقال عادي مع أول تحديث.',
+      blockedCount: '{n} مش هيتقالوا',
       showMore: 'عرض {n} وحدة أخرى',
       unitCode: 'كود الوحدة', area: 'المنطقة', type: 'النوع', building: 'المبنى',
       floor: 'الدور', unitNo: 'رقم الوحدة', gsa: 'مساحة الوحدة', garden: 'الحديقة / المساحة المفتوحة',
@@ -150,7 +172,7 @@
   var FLOOR_ORDER = { 'Ground': 0, '0': 0, 'First': 1, 'Second': 2, 'Third': 3, 'Fourth': 4, 'Fifth': 5, 'Sixth': 6, 'Seventh': 7, 'Eighth': 8 };
 
   var S = { lang: 'en', area: 'all', type: 'all', size: 'all', q: '', code: null, plan: '12', view: 'list', limit: 30 };
-  var DATA = { units: [], live: false, at: null, verified: false, loaded: false, empty: false, reason: null };
+  var DATA = { units: [], live: false, at: null, verified: false, loaded: false, empty: false, reason: null, sheet: null };
 
   var app = document.getElementById('app');
   var sheetWrap = document.getElementById('print-sheet');
@@ -319,11 +341,11 @@
       var at = labels.indexOf(LABELS[k]);
       if (at !== -1) idx[k] = at;
     });
-    var out = [];
+    var out = [], all = [];
     for (j = head + 1; j < rows.length; j++) {
       var cells = rows[j];
       if (!cells || !cells.length) continue;
-      if (String(cells[0] || '').trim().toLowerCase() !== 'available') continue;
+      var status = String(cells[0] || '').trim().toLowerCase();
       var u = toUnit(function (k) {
         var at = idx[k];
         if (at === undefined) return null;
@@ -331,9 +353,63 @@
         if (k === 'code' || k === 'area' || k === 'type' || k === 'building' || k === 'floor' || k === 'unitNo') return v;
         return num2(v);
       });
-      if (u) out.push(u);
+      if (!u) continue;
+      all.push({ code: u.code, status: status, priced: u.t12 !== null && u.t10 !== null && u.t5 !== null });
+      if (status === 'available') out.push(u);
     }
-    return out;
+    return { units: out, all: all };
+  }
+
+  /* ---------------- which rows may be quoted ----------------
+     A unit is quoted only when the sheet gives a total for all three plans and the three
+     totals agree with each other for the row's area. The sheet prices the same area at
+     three different rates, so for a sound row  total / (price per m2 x area)  is one
+     constant k across the three plans; a row where one plan is still priced on an old
+     area shows a k that is off by a factor, which is exactly how the fourteen converted
+     duplexes look. Rows with no price-per-m2 columns at all (the townhouses) are checked
+     by the ratio between the three totals instead: the sheet's own plan rates put those
+     ratios between 1.04 and 1.11, and between 1.14 and 1.38. */
+  var K_SPREAD = 0.015;
+  var R1 = [1.0, 1.16], R2 = [1.06, 1.45];
+
+  function checkUnit(u) {
+    var t = [u.t12, u.t10, u.t5];
+    var blank = t.some(function (x) { return x === null || x === undefined || !isFinite(x) || x <= 0; });
+    if (blank || !u.gsa || !isFinite(u.gsa) || u.gsa <= 0) return 'noprice';
+    if (!(t[0] > t[1] && t[1] > t[2])) return 'mismatch';
+    var m = [u.t12m2, u.t10m2, u.t5m2];
+    if (m.every(function (x) { return x !== null && isFinite(x) && x > 0; })) {
+      var k = [t[0] / (m[0] * u.gsa), t[1] / (m[1] * u.gsa), t[2] / (m[2] * u.gsa)];
+      var lo = Math.min.apply(null, k), hi = Math.max.apply(null, k);
+      if (hi / lo - 1 > K_SPREAD) return 'mismatch';
+    } else {
+      var r1 = t[0] / t[1], r2 = t[1] / t[2];
+      if (r1 < R1[0] || r1 > R1[1] || r2 < R2[0] || r2 > R2[1]) return 'mismatch';
+    }
+    return null;
+  }
+
+  function applyChecks(list) {
+    var counts = {};
+    list.forEach(function (u) { var k = normCode(u.code); counts[k] = (counts[k] || 0) + 1; });
+    list.forEach(function (u) {
+      var k = normCode(u.code);
+      u.dupCount = counts[k];
+      u.block = counts[k] > 1 ? 'duplicate' : checkUnit(u);
+    });
+    return list;
+  }
+
+  function indexSheet(all) {
+    var idx = {};
+    (all || []).forEach(function (r) {
+      var k = normCode(r.code);
+      if (!k) return;
+      if (!idx[k]) idx[k] = { code: r.code, status: r.status, priced: r.priced, rows: 0 };
+      idx[k].rows++;
+      if (r.priced) idx[k].priced = true;
+    });
+    return idx;
   }
 
   function load() {
@@ -342,12 +418,15 @@
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(function (txt) {
         if (/^\s*</.test(txt)) throw new Error('the sheet answered with a web page');
-        var units = unitsFromCSV(txt);
-        DATA = { units: sortUnits(units), live: true, at: new Date(), verified: true, loaded: true, empty: units.length === 0, reason: null };
+        var read = unitsFromCSV(txt);
+        DATA = {
+          units: sortUnits(applyChecks(read.units)), live: true, at: new Date(), verified: true,
+          loaded: true, empty: read.units.length === 0, reason: null, sheet: indexSheet(read.all)
+        };
       })
       .catch(function (err) {
         DATA = {
-          units: sortUnits(mapSnapshot(SNAP)), live: false,
+          units: sortUnits(applyChecks(mapSnapshot(SNAP))), live: false, sheet: null,
           at: SNAP.asOf ? new Date(SNAP.asOf) : null,
           verified: false, loaded: true, empty: false, reason: String((err && err.message) || err || 'read failed')
         };
@@ -481,16 +560,33 @@
       }).join('') +
       '</select></div></div>';
 
-    html += '<div class="section"><div class="section-head"><h2 id="result-count" style="font-size:15px">' + (n === 1 ? esc(t('oneUnit')) : esc(t('units', { n: num(n) }))) + '</h2></div><div class="list" id="results">' + resultsHTML() + '</div></div>';
+    html += '<div class="section"><div class="section-head"><h2 id="result-count" style="font-size:15px">' + countText(n) + '</h2></div><div class="list" id="results">' + resultsHTML() + '</div></div>';
 
     html += statusHTML();
     html += '</div>';
     return html;
   }
 
+  function countText(n) {
+    var base = n === 1 ? esc(t('oneUnit')) : esc(t('units', { n: num(n) }));
+    var nb = filtered().filter(function (u) { return !!u.block; }).length;
+    if (!nb) return base;
+    return base + '<span class="blocked-note"> · ' + esc(t('blockedCount', { n: num(nb) })) + '</span>';
+  }
+
+  function blockShort(kind) {
+    return t(kind === 'mismatch' ? 'shortMismatch' : kind === 'duplicate' ? 'shortDuplicate' : 'shortNoPrice');
+  }
+
   function resultsHTML() {
     var all = filtered();
     if (!all.length) {
+      var hit = DATA.sheet && normCode(S.q) ? DATA.sheet[normCode(S.q)] : null;
+      if (hit && hit.status !== 'available') {
+        return '<div class="blocked-panel"><div class="bp-t">' + esc(t('blockedTitle')) + ' · ' + esc(hit.code) + '</div>' +
+          '<div class="bp-r">' + esc(t('whyNotAvailable')) + '</div>' +
+          '<div class="bp-f">' + esc(t('fixSheet')) + '</div></div>';
+      }
       if (DATA.live && DATA.empty) return '<div class="empty">' + esc(t('noStock')) + '</div>';
       return '<div class="empty">' + esc(t('empty')) + '</div>';
     }
@@ -503,10 +599,14 @@
       if (u.garden) tags += '<span class="tag g">' + esc(t('gardenShort')) + ' ' + num(u.garden) + ' m²</span>';
       if (u.gsa) tags += '<span class="tag">' + num(u.gsa) + ' m²</span>';
       tags += '<span class="tag d">' + esc(floorLabel(u.floor)) + ' · ' + esc(u.building) + '</span>';
-      return '<button type="button" class="unit" data-act="open" data-val="' + esc(u.code) + '">' +
+      if (u.block) tags += '<span class="tag x">' + esc(t('blocked')) + ' · ' + esc(blockShort(u.block)) + '</span>';
+      var price = u.block
+        ? '<span class="blocked-price">' + esc(t('blocked')) + '</span>'
+        : num(u.t12) + '<small>' + (S.lang === 'ar' ? 'ج.م · 12 سنة' : 'EGP · 12 yrs') + '</small>';
+      return '<button type="button" class="unit' + (u.block ? ' blocked' : '') + '" data-act="open" data-val="' + esc(u.code) + '">' +
         '<div><div class="unit-code">' + esc(u.code) + '</div>' +
         '<div class="unit-meta">' + esc(typeLabel(u.type)) + ' · ' + esc(areaLabel(u.area)) + '</div></div>' +
-        '<div class="unit-price">' + num(u.t12) + '<small>' + (S.lang === 'ar' ? 'ج.م · 12 سنة' : 'EGP · 12 yrs') + '</small></div>' +
+        '<div class="unit-price">' + price + '</div>' +
         '<div class="unit-tags">' + tags + '</div></button>';
     }).join('') + more;
   }
@@ -526,8 +626,16 @@
       fact(t('unitNo'), esc(u.unitNo || '—')) +
       fact(t('gsa'), u.gsa ? num(u.gsa) + ' m²' : '—') +
       fact(t('garden'), u.garden ? num(u.garden) + ' m²' : '—') +
-      fact(t('priceM2'), u.t12m2 ? num(u.t12m2) : '—') +
+      fact(t('priceM2'), (u.t12m2 && !u.block) ? num(u.t12m2) : '—') +
       '</div>';
+    if (u.block) {
+      html += '<div class="blocked-panel"><div class="bp-t">' + esc(t('blockedTitle')) + '</div>' +
+        '<div class="bp-r">' + esc(t(u.block === 'mismatch' ? 'whyMismatch' : u.block === 'duplicate' ? 'whyDuplicate' : 'whyNoPrice')) + '</div>' +
+        '<div class="bp-f">' + esc(t('fixSheet')) + '</div></div>';
+      html += statusHTML();
+      html += '</div>';
+      return html;
+    }
     html += '<div class="section"><div class="section-head"><h2>' + esc(t('plans')) + '</h2></div><div class="plans">';
     PLANS.forEach(function (p) {
       var m = planMath(u, p);
@@ -706,7 +814,9 @@
   }
 
   function showSheet() {
-    if (!DATA.verified) return; /* a historical copy never becomes a client offer */
+    if (!DATA.verified) return;
+    var cu = unit();
+    if (!cu || cu.block) return; /* a historical copy never becomes a client offer */
     sheetEl.innerHTML = docHTML();
     sheetEl.className = 'doc' + (S.lang === 'ar' ? ' ar' : '');
     sheetEl.setAttribute('dir', S.lang === 'ar' ? 'rtl' : 'ltr');
@@ -786,7 +896,7 @@
   function downloadOffer() {
     if (!DATA.verified || PDF_BUSY) return;
     var u = unit();
-    if (!u) return;
+    if (!u || u.block) return;
     PDF_BUSY = true;
     var back = S.view;
     S.view = 'sheet';
@@ -816,6 +926,8 @@
     document.documentElement.lang = S.lang;
     document.body.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
     if (DATA.loaded && !DATA.verified && S.view === 'sheet') S.view = S.code && unit() ? 'unit' : 'list';
+    var cur = S.code ? unit() : null;
+    if (S.view === 'sheet' && cur && cur.block) S.view = 'unit';
     if (S.view === 'sheet' && S.code) {
       app.innerHTML = '<div class="wrap offer-toolbar">' +
         '<div style="display:flex;gap:8px;align-items:center">' +
@@ -833,10 +945,7 @@
     var el = document.getElementById('results');
     if (el) el.innerHTML = resultsHTML();
     var c = document.getElementById('result-count');
-    if (c) {
-      var n = filtered().length;
-      c.textContent = n === 1 ? t('oneUnit') : t('units', { n: num(n) });
-    }
+    if (c) c.innerHTML = countText(filtered().length);
   }
 
   /* ---------------- events ---------------- */
@@ -878,6 +987,7 @@
     h.split('&').forEach(function (p) { var kv = p.split('='); if (kv[0]) q[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || ''); });
     if (q.lang === 'ar' || q.lang === 'en') S.lang = q.lang;
     if (q.plan) S.plan = q.plan;
+    if (q.q) S.q = q.q;
     if (q.unit) { S.code = q.unit.toUpperCase(); S.view = (q.print || q.sheet) ? 'sheet' : 'unit'; }
   }
 

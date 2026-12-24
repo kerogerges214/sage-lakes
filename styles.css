@@ -329,3 +329,13 @@ table.plans-table tr.total td{font-size:9.6pt;font-weight:700;}
 .projnav a{color:inherit;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:1px;}
 .projnav a.on{color:var(--mulberry);border-bottom-color:currentColor;font-weight:600;}
 @media print{.projnav{display:none;}}
+
+/* ---------- rows the sheet does not support (missing or disagreeing prices) ---------- */
+.tag.x{background:#FBE4E1;color:#9B1C1C;}
+.unit.blocked{background:#FDF7F3;border-color:#E7C9C1;}
+.unit.blocked .unit-price .blocked-price{font-family:var(--sans);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#9B1C1C;}
+.blocked-note{color:#9B1C1C;font-weight:600;}
+.blocked-panel{margin-top:6mm;border:1px solid #E7C9C1;background:#FBE4E1;border-radius:3mm;padding:5mm 5mm 4mm;}
+.blocked-panel .bp-t{font-family:var(--serif);font-size:15px;font-weight:600;color:#9B1C1C;}
+.blocked-panel .bp-r{font-size:12.5px;line-height:1.5;color:#6B2A22;margin-top:2mm;}
+.blocked-panel .bp-f{font-size:11.5px;line-height:1.45;color:#8A5A50;margin-top:2.5mm;border-top:1px solid #EFD6D0;padding-top:2.5mm;}
