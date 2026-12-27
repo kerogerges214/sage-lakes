@@ -14,6 +14,10 @@
      filtered subset of the tab (it once returned 9 rows out of 244), so the page showed a
      fraction of the stock. The CSV export endpoint by gid returns the tab as it is. */
   var GID = P.gid;
+  /* Units the developer released after the tab last changed (remeny/extra-units.js).
+     They are merged in after the live read, and a code the sheet already carries wins,
+     so a unit added to the sheet later is never listed twice. */
+  var EXTRA = window.PROJECT_EXTRA || null;
 
   /* column labels (lower case) -> unit fields */
   var ALIASES = {
@@ -48,6 +52,9 @@
       unitNo: 'Unit number', share: 'Operation', shared: 'Shared',
       facts: 'Unit details', priceCard: 'Price',
       noPlans: 'Installment plans for this project are not in the availability sheet yet.',
+      planDetails: 'Payment plans', downPayment: 'Down payment', remaining: 'Remaining',
+      quarterly: 'Quarterly installment', installments: 'Installments',
+      term: 'Term', planYears: '{n} years', downPct: '{p}% down',
       downloadPdf: 'Download PDF', print: 'Print', clientSheet: 'Client sheet',
       back: 'Back', retry: 'Refresh',
       live: 'Live from the availability sheet', offline: 'Historical copy — sheet data from {d}',
@@ -79,6 +86,9 @@
       unitNo: 'رقم الوحدة', share: 'نوع التعامل', shared: 'مشتركة',
       facts: 'تفاصيل الوحدة', priceCard: 'السعر',
       noPlans: 'خطط السداد للمشروع دا لسه مش موجودة في شيت التوافر.',
+      planDetails: 'خطط السداد', downPayment: 'الدفعة المقدمة', remaining: 'المتبقي',
+      quarterly: 'القسط الربع سنوي', installments: 'عدد الأقساط',
+      term: 'المدة', planYears: '{n} سنوات', downPct: 'مقدم {p}%',
       downloadPdf: 'تحميل PDF', print: 'طباعة', clientSheet: 'ورقة العميل',
       back: 'رجوع', retry: 'تحديث',
       live: 'مباشر من شيت التوافر', offline: 'نسخة تاريخية — بيانات الشيت بتاريخ {d}',
@@ -230,6 +240,52 @@
     return out;
   }
 
+  /* ---------------- units released outside the sheet ---------------- */
+
+  function extrasUnits() {
+    if (!EXTRA || !EXTRA.cols || !EXTRA.rows) return [];
+    return rowsToUnits(EXTRA.cols, EXTRA.rows).map(function (u) { u.extra = true; return u; });
+  }
+
+  function mergeExtras(units) {
+    var have = {};
+    units.forEach(function (u) { have[normCode(u.code)] = true; });
+    extrasUnits().forEach(function (u) { if (!have[normCode(u.code)]) { have[normCode(u.code)] = true; units.push(u); } });
+    return units;
+  }
+
+  /* Every unit on a project that carries plans gets all of them. A project without
+     window.PROJECT_EXTRA (West View) keeps its single price card. */
+  function plansFor(u) {
+    if (!u || !EXTRA || !EXTRA.plans || !EXTRA.plans.length) return null;
+    return u.price === null || u.price === undefined ? null : EXTRA.plans;
+  }
+
+  /* Same convention as the Sage Lakes page: the down payment is a percentage of the
+     total, the balance is split over four installments a year, rounded to the pound. */
+  function planMath(u, plan) {
+    if (!u || !plan || u.price === null || u.price === undefined) return null;
+    var total = Number(u.price);
+    var dp = Math.round(total * plan.dp);
+    var quarters = plan.years * 4;
+    return {
+      total: total, dp: dp, remaining: total - dp, quarters: quarters,
+      quarterly: Math.round((total - dp) / quarters), dpPct: Math.round(plan.dp * 100), years: plan.years
+    };
+  }
+
+  function planCounts(u, plans) {
+    var n = plans.map(function (p) { return planMath(u, p); }).filter(Boolean).map(function (m) { return m.quarters; });
+    if (!n.length) return '';
+    return Math.min.apply(null, n) === Math.max.apply(null, n) ? String(n[0]) : Math.min.apply(null, n) + '–' + Math.max.apply(null, n);
+  }
+
+  function extraSourceText() {
+    var s = EXTRA && EXTRA.source;
+    if (!s) return '';
+    return s[S.lang] || s.en || '';
+  }
+
   function looksLikeSheet(cols) {
     var l = cols.map(function (c) { return String(c || '').trim().toLowerCase(); });
     return l.indexOf('unit code') !== -1 && l.indexOf('gsa area') !== -1 && l.indexOf('unit status') !== -1 && (l.indexOf('price') !== -1 || l.indexOf('unit price') !== -1);
@@ -251,12 +307,12 @@
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(function (txt) {
         if (/^\s*</.test(txt)) throw new Error('the sheet answered with a web page');
-        var units = unitsFromCSV(txt);
+        var units = mergeExtras(unitsFromCSV(txt));
         DATA = { units: sortUnits(units), live: true, at: new Date(), verified: true, loaded: true, empty: units.length === 0, reason: null };
       })
       .catch(function (err) {
         DATA = {
-          units: sortUnits(rowsToUnits(SNAP.cols || [], SNAP.rows || [])), live: false,
+          units: sortUnits(mergeExtras(rowsToUnits(SNAP.cols || [], SNAP.rows || []))), live: false,
           at: SNAP.asOf ? new Date(SNAP.asOf) : null,
           verified: false, loaded: true, empty: false, reason: String((err && err.message) || err || 'read failed')
         };
@@ -444,14 +500,35 @@
       fact(t('priceM2'), u.pm2 ? num(u.pm2) : '—') +
       fact(t('outdoor'), u.outdoor ? num(u.outdoor) : '—') +
       '</div>';
-    html += '<div class="section"><div class="section-head"><h2>' + esc(t('priceCard')) + '</h2></div><div class="plans">' +
-      '<div class="plan on"><div class="plan-top"><span class="plan-name">' + esc(t('price')) + '</span><span class="plan-radio"></span></div>' +
-      '<div class="plan-rows">' +
-      '<div class="prow big"><span class="k">' + esc(t('price')) + '</span><span class="v">' + money(u.price) + '</span></div>' +
-      '<div class="prow"><span class="k">' + esc(t('maintenance')) + '</span><span class="v">' + money(u.maintenance) + '</span></div>' +
-      '<div class="prow"><span class="k">' + esc(t('priceM2')) + '</span><span class="v">' + (u.pm2 ? num(u.pm2) : '—') + '</span></div>' +
-      '</div></div></div>' +
-      '<div class="lock-note">' + esc(t('noPlans')) + '</div></div>';
+    var plans = plansFor(u);
+    html += '<div class="section"><div class="section-head"><h2>' + esc(t(plans ? 'planDetails' : 'priceCard')) + '</h2></div>';
+    if (plans) {
+      html += '<div class="plans">';
+      plans.forEach(function (p) {
+        var m = planMath(u, p);
+        if (!m) return;
+        html += '<div class="plan"><div class="plan-top"><span class="plan-name">' + esc(t('planYears', { n: p.years })) + '</span>' +
+          '<span class="plan-dp">' + esc(t('downPct', { p: m.dpPct })) + '</span></div>' +
+          '<div class="plan-rows">' +
+          '<div class="prow big"><span class="k">' + esc(t('price')) + '</span><span class="v">' + money(m.total) + '</span></div>' +
+          '<div class="prow"><span class="k">' + esc(t('downPayment')) + '</span><span class="v">' + money(m.dp) + '</span></div>' +
+          '<div class="prow"><span class="k">' + esc(t('remaining')) + '</span><span class="v">' + money(m.remaining) + '</span></div>' +
+          '<div class="prow"><span class="k">' + esc(t('quarterly')) + ' × ' + m.quarters + '</span><span class="v">' + money(m.quarterly) + '</span></div>' +
+          '</div></div>';
+      });
+      html += '</div>';
+      if (extraSourceText()) html += '<div class="lock-note">' + esc(extraSourceText()) + '</div>';
+    } else {
+      html += '<div class="plans">' +
+        '<div class="plan on"><div class="plan-top"><span class="plan-name">' + esc(t('price')) + '</span><span class="plan-radio"></span></div>' +
+        '<div class="plan-rows">' +
+        '<div class="prow big"><span class="k">' + esc(t('price')) + '</span><span class="v">' + money(u.price) + '</span></div>' +
+        '<div class="prow"><span class="k">' + esc(t('maintenance')) + '</span><span class="v">' + money(u.maintenance) + '</span></div>' +
+        '<div class="prow"><span class="k">' + esc(t('priceM2')) + '</span><span class="v">' + (u.pm2 ? num(u.pm2) : '—') + '</span></div>' +
+        '</div></div></div>' +
+        '<div class="lock-note">' + esc(t('noPlans')) + '</div>';
+    }
+    html += '</div>';
     var locked = !DATA.verified;
     var dis = locked ? ' disabled aria-disabled="true"' : '';
     html += '<div class="actions">' +
@@ -481,6 +558,7 @@
 
   function pricePageHTML(u) {
     var now = new Date();
+    var plans = plansFor(u);
     var h = '<section class="pg pg-cover">';
     h += '<div class="cover-top"><div class="cover-brand-left"><div class="p1">' + esc(t('eyebrow')) + '</div><div class="p2">' + esc(P.fullName || P.name) + '</div></div>' +
       '<div class="cover-brand"><div class="p1">' + esc(P.sub || '') + '</div></div></div>';
@@ -490,29 +568,58 @@
     h += '<div class="sum-strip">';
     h += '<div class="sum hi"><div class="k">' + esc(t('price')) + '</div><div class="v">' + num(u.price) + '</div><div class="c">' + esc(t('egp')) + '</div></div>';
     h += '<div class="sum"><div class="k">' + esc(t('priceM2')) + '</div><div class="v">' + num(u.pm2) + '</div><div class="c">' + esc(t('egp')) + '</div></div>';
-    h += '<div class="sum"><div class="k">' + esc(t('maintenance')) + '</div><div class="v">' + num(u.maintenance) + '</div><div class="c">' + esc(t('egp')) + '</div></div>';
+    if (u.maintenance !== null && u.maintenance !== undefined) {
+      h += '<div class="sum"><div class="k">' + esc(t('maintenance')) + '</div><div class="v">' + num(u.maintenance) + '</div><div class="c">' + esc(t('egp')) + '</div></div>';
+    } else if (plans) {
+      h += '<div class="sum"><div class="k">' + esc(t('installments')) + '</div><div class="v" dir="ltr">' + esc(planCounts(u, plans)) + '</div><div class="c"></div></div>';
+    } else {
+      h += '<div class="sum"><div class="k">' + esc(t('maintenance')) + '</div><div class="v">' + num(u.maintenance) + '</div><div class="c">' + esc(t('egp')) + '</div></div>';
+    }
     h += '<div class="sum"><div class="k">' + esc(t('gsa')) + '</div><div class="v">' + num(u.gsa) + '</div><div class="c">m²</div></div>';
     h += '</div>';
 
+    var gsaCell = u.gsa ? '<span dir="ltr">' + num(u.gsa) + ' m²</span>' : '—';
     var rows = [
       [t('unitNo') === 'Unit number' ? 'Unit code' : 'كود الوحدة', esc(u.code), t('type'), esc(P.primary === 'activity' ? (u.activity || '—') : (u.type || '—'))],
-      [t('floor'), esc(u.floor || '—'), t('priceM2'), u.pm2 ? '<span dir="ltr">' + num(u.pm2) + '</span>' : '—'],
-      [t('gsa'), u.gsa ? '<span dir="ltr">' + num(u.gsa) + ' m²</span>' : '—', t('garden'), u.garden ? '<span dir="ltr">' + num(u.garden) + ' m²</span>' : '—'],
-      [t('outdoor'), u.outdoor ? '<span dir="ltr">' + num(u.outdoor) + '</span>' : '—', t('maintenance'), u.maintenance ? '<span dir="ltr">' + num(u.maintenance) + '</span>' : '—']
+      [t('floor'), esc(u.floor || '—'), t('priceM2'), u.pm2 ? '<span dir="ltr">' + num(u.pm2) + '</span>' : '—']
     ];
+    if (u.garden !== null && u.garden !== undefined) {
+      rows.push([t('gsa'), gsaCell, t('garden'), '<span dir="ltr">' + num(u.garden) + ' m²</span>']);
+    } else if (plans) {
+      rows.push([t('gsa'), gsaCell, t('installments'), '<span dir="ltr">' + esc(planCounts(u, plans)) + '</span>']);
+    } else {
+      rows.push([t('gsa'), gsaCell, t('garden'), '—']);
+    }
+    if ((u.outdoor !== null && u.outdoor !== undefined) || (u.maintenance !== null && u.maintenance !== undefined)) {
+      rows.push([t('outdoor'), u.outdoor !== null && u.outdoor !== undefined ? '<span dir="ltr">' + num(u.outdoor) + '</span>' : '—',
+        t('maintenance'), u.maintenance !== null && u.maintenance !== undefined ? '<span dir="ltr">' + num(u.maintenance) + '</span>' : '—']);
+    }
 
     h += '<div class="cover-body">';
     h += '<div class="cover-col-l"><h3>' + esc(t('facts')) + '</h3><table class="sheet-facts">' +
       rows.map(function (r) { return '<tr><th>' + esc(r[0]) + '</th><td>' + r[1] + '</td><th>' + esc(r[2]) + '</th><td>' + r[3] + '</td></tr>'; }).join('') +
       '</table></div>';
-    h += '<div class="cover-col-r"><h3>' + esc(t('priceCard')) + '</h3>' +
-      '<table class="plans-table"><tbody>' +
-      '<tr class="total"><th>' + esc(t('price')) + '</th><td class="on">' + money(u.price) + '</td></tr>' +
-      '<tr><th>' + esc(t('priceM2')) + '</th><td>' + num(u.pm2) + '</td></tr>' +
-      '<tr><th>' + esc(t('maintenance')) + '</th><td>' + num(u.maintenance) + '</td></tr>' +
-      '<tr><th>' + esc(t('gsa')) + '</th><td>' + num(u.gsa) + ' m²</td></tr>' +
-      '<tr><th>' + esc(t('garden')) + '</th><td>' + (u.garden ? num(u.garden) + ' m²' : '—') + '</td></tr>' +
-      '</tbody></table><div class="cover-note">' + esc((priceStamp() ? priceStamp() + ' · ' : '') + t('note')) + '</div></div></div>';
+    h += '<div class="cover-col-r"><h3>' + esc(t(plans ? 'planDetails' : 'priceCard')) + '</h3>';
+    if (plans) {
+      h += '<table class="plans-table"><thead><tr><th>' + esc(t('term')) + '</th><th>' + esc(t('downPayment')) + '</th>' +
+        '<th>' + esc(t('quarterly')) + '</th><th>' + esc(t('installments')) + '</th></tr></thead><tbody>' +
+        plans.map(function (p) {
+          var m = planMath(u, p);
+          if (!m) return '';
+          return '<tr><td>' + esc(t('planYears', { n: p.years })) + '<br><span dir="ltr">' + m.dpPct + '%</span></td>' +
+            '<td>' + num(m.dp) + '</td><td>' + num(m.quarterly) + '</td><td>' + m.quarters + '</td></tr>';
+        }).join('') +
+        '</tbody></table>';
+    } else {
+      h += '<table class="plans-table"><tbody>' +
+        '<tr class="total"><th>' + esc(t('price')) + '</th><td class="on">' + money(u.price) + '</td></tr>' +
+        '<tr><th>' + esc(t('priceM2')) + '</th><td>' + num(u.pm2) + '</td></tr>' +
+        '<tr><th>' + esc(t('maintenance')) + '</th><td>' + num(u.maintenance) + '</td></tr>' +
+        '<tr><th>' + esc(t('gsa')) + '</th><td>' + num(u.gsa) + ' m²</td></tr>' +
+        '<tr><th>' + esc(t('garden')) + '</th><td>' + (u.garden ? num(u.garden) + ' m²' : '—') + '</td></tr>' +
+        '</tbody></table>';
+    }
+    h += '<div class="cover-note">' + esc((priceStamp() ? priceStamp() + ' · ' : '') + (u.extra && extraSourceText() ? extraSourceText() + ' · ' : '') + t('note')) + '</div></div></div>';
 
     h += '<div class="accept"><div class="af"><div class="f"></div><div class="lab">' + esc(t('clientName')) + '</div></div>' +
       '<div class="af"><div class="f"></div><div class="lab">' + esc(t('signature')) + '</div></div>' +

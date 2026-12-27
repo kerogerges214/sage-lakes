@@ -8,9 +8,9 @@ window.PROJECT = {
   tab: 'REMENY.',
   primary: 'type',
   primaryLabel: 'Type',
-  primaryOrder: ['Commercial', 'Hotel Apartment'],
+  primaryOrder: ['Commercial', 'Administrative', 'Medical', 'Hotel Apartment'],
   special: null,
-  floorOrder: ['Ground floor', 'seventh floor'],
+  floorOrder: ['Ground floor', '1st floor', '3rd floor', '4th floor', 'seventh floor'],
   floorPlans: {
     'Ground floor': 'assets/plans/ground.jpg',
     'seventh floor': 'assets/plans/seventh.jpg'
