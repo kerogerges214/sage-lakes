@@ -123,6 +123,9 @@
   var nf = new Intl.NumberFormat('en-US');
   function num(n) { return n === null || n === undefined || n === '' || isNaN(n) ? '—' : nf.format(Math.round(n)); }
   function money(n) { return n === null || n === undefined || isNaN(n) ? '—' : (S.lang === 'ar' ? 'ج.م ' : 'EGP ') + num(n); }
+  /* Areas are not rounded: a 47.25 m² unit must not read 47 m² on a client sheet. */
+  var nfA = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+  function numA(n) { return n === null || n === undefined || isNaN(n) ? '—' : nfA.format(n); }
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function dstr(d) { try { return d.toLocaleDateString(S.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return d.toDateString(); } }
   function tstr(d) { try { return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
@@ -448,7 +451,7 @@
       '<div class="sizes"><select id="size" aria-label="' + esc(t('step3')) + '">' +
       '<option value="all"' + (S.size === 'all' ? ' selected' : '') + '>' + esc(t('allSizes')) + ' · ' + num(sizesIn().reduce(function (a, p) { return a + p[1]; }, 0)) + '</option>' +
       sizesIn().map(function (p) {
-        return '<option value="' + esc(p[0]) + '"' + (String(S.size) === String(p[0]) ? ' selected' : '') + '>' + esc(t('sizeOption', { a: num(p[0]) })) + ' · ' + p[1] + '</option>';
+        return '<option value="' + esc(p[0]) + '"' + (String(S.size) === String(p[0]) ? ' selected' : '') + '>' + esc(t('sizeOption', { a: numA(p[0]) })) + ' · ' + p[1] + '</option>';
       }).join('') +
       '</select></div></div>';
 
@@ -470,8 +473,8 @@
       : '';
     return list.map(function (u) {
       var tags = '';
-      if (u.garden) tags += '<span class="tag g">' + esc(t('gardenShort')) + ' ' + num(u.garden) + ' m²</span>';
-      if (u.gsa) tags += '<span class="tag">' + num(u.gsa) + ' m²</span>';
+      if (u.garden) tags += '<span class="tag g">' + esc(t('gardenShort')) + ' ' + numA(u.garden) + ' m²</span>';
+      if (u.gsa) tags += '<span class="tag">' + numA(u.gsa) + ' m²</span>';
       if (isShare(u)) tags += '<span class="tag s">' + esc(t('shared')) + '</span>';
       tags += '<span class="tag d">' + esc(u.floor) + '</span>';
       return '<button type="button" class="unit" data-act="open" data-val="' + esc(u.code) + '">' +
@@ -495,8 +498,8 @@
     html += '<div class="facts">' +
       fact(t('type'), esc(P.primary === 'activity' ? (u.activity || '—') : (u.type || '—'))) +
       fact(t('floor'), esc(u.floor || '—')) +
-      fact(t('gsa'), u.gsa ? num(u.gsa) + ' m²' : '—') +
-      fact(t('garden'), u.garden ? num(u.garden) + ' m²' : '—') +
+      fact(t('gsa'), u.gsa ? numA(u.gsa) + ' m²' : '—') +
+      fact(t('garden'), u.garden ? numA(u.garden) + ' m²' : '—') +
       fact(t('priceM2'), u.pm2 ? num(u.pm2) : '—') +
       fact(t('outdoor'), u.outdoor ? num(u.outdoor) : '—') +
       '</div>';
@@ -575,16 +578,16 @@
     } else {
       h += '<div class="sum"><div class="k">' + esc(t('maintenance')) + '</div><div class="v">' + num(u.maintenance) + '</div><div class="c">' + esc(t('egp')) + '</div></div>';
     }
-    h += '<div class="sum"><div class="k">' + esc(t('gsa')) + '</div><div class="v">' + num(u.gsa) + '</div><div class="c">m²</div></div>';
+    h += '<div class="sum"><div class="k">' + esc(t('gsa')) + '</div><div class="v">' + numA(u.gsa) + '</div><div class="c">m²</div></div>';
     h += '</div>';
 
-    var gsaCell = u.gsa ? '<span dir="ltr">' + num(u.gsa) + ' m²</span>' : '—';
+    var gsaCell = u.gsa ? '<span dir="ltr">' + numA(u.gsa) + ' m²</span>' : '—';
     var rows = [
       [t('unitNo') === 'Unit number' ? 'Unit code' : 'كود الوحدة', esc(u.code), t('type'), esc(P.primary === 'activity' ? (u.activity || '—') : (u.type || '—'))],
       [t('floor'), esc(u.floor || '—'), t('priceM2'), u.pm2 ? '<span dir="ltr">' + num(u.pm2) + '</span>' : '—']
     ];
     if (u.garden !== null && u.garden !== undefined) {
-      rows.push([t('gsa'), gsaCell, t('garden'), '<span dir="ltr">' + num(u.garden) + ' m²</span>']);
+      rows.push([t('gsa'), gsaCell, t('garden'), '<span dir="ltr">' + numA(u.garden) + ' m²</span>']);
     } else if (plans) {
       rows.push([t('gsa'), gsaCell, t('installments'), '<span dir="ltr">' + esc(planCounts(u, plans)) + '</span>']);
     } else {
@@ -615,8 +618,8 @@
         '<tr class="total"><th>' + esc(t('price')) + '</th><td class="on">' + money(u.price) + '</td></tr>' +
         '<tr><th>' + esc(t('priceM2')) + '</th><td>' + num(u.pm2) + '</td></tr>' +
         '<tr><th>' + esc(t('maintenance')) + '</th><td>' + num(u.maintenance) + '</td></tr>' +
-        '<tr><th>' + esc(t('gsa')) + '</th><td>' + num(u.gsa) + ' m²</td></tr>' +
-        '<tr><th>' + esc(t('garden')) + '</th><td>' + (u.garden ? num(u.garden) + ' m²' : '—') + '</td></tr>' +
+        '<tr><th>' + esc(t('gsa')) + '</th><td>' + numA(u.gsa) + ' m²</td></tr>' +
+        '<tr><th>' + esc(t('garden')) + '</th><td>' + (u.garden ? numA(u.garden) + ' m²' : '—') + '</td></tr>' +
         '</tbody></table>';
     }
     h += '<div class="cover-note">' + esc((priceStamp() ? priceStamp() + ' · ' : '') + (u.extra && extraSourceText() ? extraSourceText() + ' · ' : '') + t('note')) + '</div></div></div>';
@@ -644,7 +647,7 @@
         '<div class="cap">' + esc(t('planRef', { f: u.floor })) + '</div></div>';
     }
     var stats = '<div class="unit-stats">' +
-      '<div class="s"><div class="k">' + esc(t('gsa')) + '</div><div class="v">' + (u.gsa ? '<span dir="ltr">' + num(u.gsa) + ' m²</span>' : '—') + '</div></div>' +
+      '<div class="s"><div class="k">' + esc(t('gsa')) + '</div><div class="v">' + (u.gsa ? '<span dir="ltr">' + numA(u.gsa) + ' m²</span>' : '—') + '</div></div>' +
       '<div class="s"><div class="k">' + esc(t('price')) + '</div><div class="v">' + money(u.price) + '</div></div>' +
       '<div class="s"><div class="k">' + esc(t('priceM2')) + '</div><div class="v">' + (u.pm2 ? num(u.pm2) : '—') + '</div></div>' +
       '<div class="s"><div class="k">' + esc(t('maintenance')) + '</div><div class="v">' + money(u.maintenance) + '</div></div>' +
