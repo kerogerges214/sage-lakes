@@ -260,8 +260,13 @@
   /* Every unit on a project that carries plans gets all of them. A project without
      window.PROJECT_EXTRA (West View) keeps its single price card. */
   function plansFor(u) {
-    if (!u || !EXTRA || !EXTRA.plans || !EXTRA.plans.length) return null;
-    return u.price === null || u.price === undefined ? null : EXTRA.plans;
+    if (!u || u.price === null || u.price === undefined) return null;
+    if (EXTRA && EXTRA.plans && EXTRA.plans.length) return EXTRA.plans;
+    /* no plan rows in the sheet, but the project has a stated rule: show that one plan */
+    var r = P.plan || null;
+    if (!r) return null;
+    var ground = /^ground/i.test(String(u.floor || ''));
+    return [{ years: r.years || 10, dp: ground ? r.groundPct : r.otherPct }];
   }
 
   /* Same convention as the Sage Lakes page: the down payment is a percentage of the
@@ -674,9 +679,139 @@
     return '<section class="pg pg-slide"><img src="../shared/print/s-' + name + '.jpg" alt=""></section>';
   }
 
+
+  /* ---------------- brochure-style offer (West View) ----------------
+     The pages Kero approved: the project's own brochure cover, the brochure pages
+     worth keeping, a unit page with the unit's floor plan and its pin, and the
+     price page last. Only used when project.js supplies `brochure`. */
+
+  function planRule(u) {
+    var r = P.plan || null;
+    if (!r || !u || u.price === null || u.price === undefined) return null;
+    var total = Number(u.price);
+    var pct = /^ground/i.test(String(u.floor || '')) ? r.groundPct : r.otherPct;
+    var years = r.years || 10;
+    var quarters = years * 4;
+    var dp = Math.round(total * pct);
+    var bal = total - dp;
+    /* rounded to the pound, the last instalment absorbing the difference (Sage convention) */
+    var q = Math.round(bal / quarters);
+    var last = bal - q * (quarters - 1);
+    return { total: total, dp: dp, dpPct: Math.round(pct * 100), remaining: bal,
+             years: years, quarters: quarters, quarterly: q, last: last };
+  }
+
+  function pinFor(u) {
+    var t = window.PROJECT_PINS || null;
+    if (!t || !u) return null;
+    var p = t[u.code] || t[String(u.code).toUpperCase()] || null;
+    if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') return null;
+    return p;
+  }
+
+  function brCoverHTML() {
+    return '<section class="pg br br-cover"><img src="' + esc(P.brochure.cover) + '" alt=""></section>';
+  }
+
+  function brPageHTML(src) {
+    return '<section class="pg br br-spread"><img src="' + esc(src) + '" alt=""></section>';
+  }
+
+  function brHeadHTML(kicker, right) {
+    return '<div class="br-head"><img class="br-logo" src="assets/print/logo.png" alt="West View">' +
+      '<div class="br-kicker">' + esc(kicker) + '<small>' + esc(right) + '</small></div></div>' +
+      '<div class="br-rule"></div>';
+  }
+
+  function brFootHTML() {
+    return '<div class="br-foot">West View Business Complex — New Capital<span>Squares Developments</span></div>';
+  }
+
+  function brUnitHTML(u) {
+    var plan = planFor(u);
+    var pin = pinFor(u);
+    var h = '<section class="pg br br-unit">';
+    h += brHeadHTML('Unit offer', 'West View Business Complex · New Capital');
+    h += '<div class="br-map"><img src="' + esc(plan || 'assets/location.jpg') + '" alt="">';
+    if (pin && plan) {
+      h += '<span class="br-pin" style="left:' + (pin.x * 100).toFixed(3) + '%;top:' + (pin.y * 100).toFixed(3) + '%">' +
+        '<svg viewBox="0 0 100 100"><path d="M50 100 C50 100 11 60 11 40 A39 39 0 1 1 89 40 C89 60 50 100 50 100 Z" fill="' +
+        esc(P.brochure.gold) + '" stroke="#FFFFFF" stroke-width="7"/><circle cx="50" cy="40" r="13.5" fill="' +
+        esc(P.brochure.bg) + '"/></svg></span>';
+    }
+    h += '</div>';
+    h += '<div class="br-site"><img src="assets/location.jpg" alt=""></div>';
+    h += '<div class="br-cap" style="left:216mm;top:99mm;">Plot on the West Axis</div>';
+    h += '<div class="br-cap" style="left:14mm;top:172mm;">' + (plan ? esc(u.floor) + ' plan' : 'Project location') +
+      (pin && plan ? ' — <b>unit ' + esc(u.code) + ' marked</b>' : (plan ? ' — <b>position not marked on this plan</b>' : '')) + '</div>';
+    h += '<div class="br-data"><div class="br-type">' + esc(primaryOf(u)) + '</div>' +
+      '<div class="br-code">' + esc(u.code) + '</div>' +
+      '<div class="br-sub">' + esc(primaryOf(u)) + ' unit · ' + esc(u.floor) + '</div>';
+    h += '<table class="br-facts">' +
+      '<tr><td>Unit type</td><td>' + esc(primaryOf(u)) + '</td></tr>' +
+      '<tr><td>Floor</td><td>' + esc(u.floor) + '</td></tr>' +
+      '<tr><td>Unit area (GSA)</td><td>' + (u.gsa ? numA(u.gsa) + ' m²' : '—') + '</td></tr>' +
+      '<tr><td>Price per m²</td><td>' + money(u.pm2) + '</td></tr>' +
+      '<tr><td>Total unit price</td><td class="hi">' + money(u.price) + '</td></tr>' +
+      '<tr><td>Maintenance</td><td>' + money(u.maintenance) + '</td></tr>' +
+      '<tr><td>Status</td><td>' + esc(u.status || '—') + '</td></tr>' +
+      '</table></div>';
+    h += brFootHTML();
+    h += '</section>';
+    return h;
+  }
+
+  function brPriceHTML(u) {
+    var m = planRule(u);
+    var h = '<section class="pg br br-price">';
+    h += brHeadHTML('Unit price', 'West View Business Complex · New Capital');
+    h += '<div class="br-left"><div class="br-eyebrow">' + esc(primaryOf(u)) + ' · ' + esc(u.floor) + '</div>' +
+      '<div class="br-title">Unit price</div><div class="br-code">' + esc(u.code) + '</div>' +
+      '<div class="br-total"><div class="lbl">Total unit price</div><div class="amt">' + (m ? num(m.total) : '—') + '</div>' +
+      '<div class="cur">Egyptian pound</div></div>' +
+      '<table class="br-facts">' +
+      '<tr><td>Unit area (GSA)</td><td>' + (u.gsa ? numA(u.gsa) + ' m²' : '—') + '</td></tr>' +
+      '<tr><td>Price per m²</td><td>' + money(u.pm2) + '</td></tr>' +
+      '<tr><td>Maintenance</td><td>' + money(u.maintenance) + '</td></tr>' +
+      '<tr><td>Status</td><td>' + esc(u.status || '—') + '</td></tr>' +
+      '</table></div>';
+    h += '<div class="br-plan-box"><h3>Payment plan</h3>';
+    if (m) {
+      h += '<table class="br-plan">' +
+        '<tr><td>Total price</td><td>' + money(m.total) + '</td></tr>' +
+        '<tr><td>Down payment · ' + m.dpPct + '%</td><td>' + money(m.dp) + '</td></tr>' +
+        '<tr><td>Remaining, over ' + m.years + ' years</td><td>' + money(m.remaining) + '</td></tr>' +
+        '<tr class="last"><td>Quarterly instalment · ' + m.quarters + ' payments</td><td class="hi">' + money(m.quarterly) + '</td></tr>' +
+        '</table>';
+    } else {
+      h += '<p class="br-none">Price not available for this unit.</p>';
+    }
+    h += '</div>';
+    h += '<div class="br-sign"><div class="h">Reservation</div>' +
+      '<div class="row"><div class="f"></div><div class="f"></div></div>' +
+      '<div class="row lbl"><div>Client name</div><div>Signature</div></div>' +
+      '<div class="row"><div class="f short"></div></div>' +
+      '<div class="row lbl"><div>Date</div></div></div>';
+    h += '<div class="br-dev"><div class="h">Developer</div><p>Squares Developments · 340 A, South Teseen, New Cairo<br>info@squaresdev.com · squaresdev.com</p></div>';
+    h += '<div class="br-note">' + esc(priceStamp() ? priceStamp() + '. ' : '') +
+      'Prices are in Egyptian pounds and subject to the developer\'s confirmation at the time of reservation.</div>';
+    h += brFootHTML();
+    h += '</section>';
+    return h;
+  }
+
+  function brochureDocHTML(u) {
+    var h = brCoverHTML();
+    (P.brochure.pages || []).forEach(function (src) { h += brPageHTML(src); });
+    h += brUnitHTML(u);
+    h += brPriceHTML(u);
+    return h;
+  }
+
   function docHTML() {
     var u = unit();
     if (!u) return '';
+    if (P.brochure) return brochureDocHTML(u);
     var h = brandPageHTML();
     ['09', '10', '11', '12', '13', '14', '15', '16'].forEach(function (n) { h += slidePageHTML(n); });
     h += unitPageHTML(u);
@@ -695,7 +830,7 @@
 
   function fitSheet() {
     var holder = document.getElementById('sheet-holder');
-    var natural = 1122.5;
+    var natural = sheetEl.offsetWidth || 1122.5;
     var avail = sheetWrap.clientWidth - 24;
     var f = Math.min(1, avail / natural);
     sheetEl.style.transform = 'scale(' + f + ')';
@@ -730,18 +865,20 @@
   function buildPdf() {
     var JsPDF = (window.jspdf || {}).jsPDF;
     if (!JsPDF || !window.html2canvas) return Promise.reject(new Error('pdf engine not loaded'));
-    var doc = new JsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+    var PW = (P.page && P.page.w) || 297, PH = (P.page && P.page.h) || 210;
+    var ORI = PW >= PH ? 'landscape' : 'portrait';
+    var doc = new JsPDF({ orientation: ORI, unit: 'mm', format: [PW, PH], compress: true });
     var pages = [].slice.call(sheetEl.querySelectorAll('.pg'));
     var i = 0;
     function step() {
       if (i >= pages.length) return Promise.resolve(doc);
       var node = pages[i];
-      if (i > 0) doc.addPage('a4', 'landscape');
+      if (i > 0) doc.addPage([PW, PH], ORI);
       var work;
       if (node.classList.contains('pg-slide')) {
-        work = imageBytes(node.querySelector('img').src).then(function (bytes) { doc.addImage(bytes, 'JPEG', 0, 0, 297, 210); });
+        work = imageBytes(node.querySelector('img').src).then(function (bytes) { doc.addImage(bytes, 'JPEG', 0, 0, PW, PH); });
       } else {
-        work = renderPage(node).then(function (data) { doc.addImage(data, 'JPEG', 0, 0, 297, 210); });
+        work = renderPage(node).then(function (data) { doc.addImage(data, 'JPEG', 0, 0, PW, PH); });
       }
       i++;
       return work.then(step);
@@ -850,6 +987,12 @@
     h.split('&').forEach(function (p) { var kv = p.split('='); if (kv[0]) q[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || ''); });
     if (q.lang === 'ar' || q.lang === 'en') S.lang = q.lang;
     if (q.unit) { S.code = q.unit.toUpperCase(); S.view = (q.print || q.sheet) ? 'sheet' : 'unit'; }
+  }
+
+  if (P.page) {
+    var st = document.createElement('style');
+    st.textContent = '@media print{@page{size:' + P.page.w + 'mm ' + P.page.h + 'mm;margin:0;} .doc{width:' + P.page.w + 'mm !important;}}';
+    document.head.appendChild(st);
   }
 
   fromHash();
