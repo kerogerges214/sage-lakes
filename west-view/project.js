@@ -19,5 +19,5 @@ window.PROJECT = {
     '6th floor': 'assets/plans/6th.jpg'
   },
   exampleCode: 'WV-C-GR03',
-  filePrefix: 'West-View'
+  filePrefix: 'West View'
 };

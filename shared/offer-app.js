@@ -768,7 +768,7 @@
     sheetEl.style.transform = 'none';
     var fonts = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
     Promise.all([waitImages(), fonts]).then(buildPdf).then(function (doc) {
-      var name = (P.filePrefix || 'Offer') + '-' + u.code + '.pdf';
+      var name = (P.filePrefix || 'Offer') + ' ' + u.code + '.pdf';
       doc.save(name);
       toast(t('pdfSaved', { f: name }));
     }).catch(function (err) {

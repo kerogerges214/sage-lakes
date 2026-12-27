@@ -906,7 +906,7 @@
     sheetEl.style.transform = 'none';
     var fonts = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
     Promise.all([waitImages(), fonts]).then(buildOfferPdf).then(function (doc) {
-      var name = 'Sage-Lakes-' + u.code + '.pdf';
+      var name = 'Sage ' + u.code + '.pdf';
       doc.save(name);
       toast(t('pdfSaved', { f: name }));
     }).catch(function (err) {
