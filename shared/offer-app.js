@@ -701,10 +701,23 @@
              years: years, quarters: quarters, quarterly: q, last: last };
   }
 
+  /* The sheet writes some shared units with a trailing " A" ("WV-C-0320 A")
+     while the pin table is keyed by the bare code, so match on a normalised
+     form as well as on the exact string. */
+  function pinNorm(code) {
+    return String(code == null ? '' : code).trim().toUpperCase().replace(/\s+A$/, '');
+  }
+
   function pinFor(u) {
     var t = window.PROJECT_PINS || null;
     if (!t || !u) return null;
     var p = t[u.code] || t[String(u.code).toUpperCase()] || null;
+    if (!p) {
+      var want = pinNorm(u.code), k;
+      for (k in t) {
+        if (Object.prototype.hasOwnProperty.call(t, k) && pinNorm(k) === want) { p = t[k]; break; }
+      }
+    }
     if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') return null;
     return p;
   }
